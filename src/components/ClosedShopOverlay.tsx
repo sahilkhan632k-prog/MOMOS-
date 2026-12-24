@@ -49,7 +49,7 @@ export function ClosedShopOverlay({
               src={cartConfig.closedMemeImage}
               alt="Sorry, we are closed right now"
               onError={() => setImgError(true)}
-              className="mx-auto max-h-[300px] w-full object-cover"
+              className="mx-auto max-h-[300px] w-full scale-[1.04] object-cover"
             />
           ) : (
             <div className="flex flex-col items-center justify-center px-5 py-8">
