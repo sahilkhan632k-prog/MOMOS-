@@ -47,7 +47,7 @@ export const cartConfig: CartConfig = {
   googleMapsUrl: "https://maps.google.com/?q=Lajpat+Nagar+Metro+Gate+2+New+Delhi",
 
   // 👇 6. Your deployed Vercel URL (used in OpenGraph & Schema.org JSON-LD)
-  siteUrl: "https://momocartv1.vercel.app",
+  siteUrl: "https://momos000.vercel.app",
   priceRange: "₹",
   openingHoursText: "Open daily • 4:00 PM – 11:00 PM",
 
