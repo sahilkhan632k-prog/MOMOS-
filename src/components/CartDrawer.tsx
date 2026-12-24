@@ -574,7 +574,7 @@ export function CartDrawer({
                   ? "Cart Currently Closed"
                   : paymentMethod === "cart"
                     ? `Order & Send on WhatsApp • ${formatINR(totalAmount)}`
-                    : `Place Order • ${formatINR(totalAmount)}`}
+                    : `Order & Pay via UPI • ${formatINR(totalAmount)}`}
               </button>
             </div>
           )}

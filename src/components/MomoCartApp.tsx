@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Flame, Lock, MapPin, Phone } from "lucide-react";
 import { cartConfig } from "@/config/cartConfig";
-import { buildWhatsAppOrderUrl } from "@/lib/order";
+import { buildUpiDeepLink, buildWhatsAppOrderUrl } from "@/lib/order";
 import { useCartStore } from "@/hooks/useCartStore";
 import { StatusHeader } from "@/components/StatusHeader";
 import { CategoryTabs } from "@/components/CategoryTabs";
@@ -125,15 +125,22 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
   }) => {
     const created = placeOrder(payload);
     if (created) {
-      // Eliminate the extra tap for Cash orders: open pre-filled WhatsApp immediately
-      // inside the same user gesture while showing the Token Receipt behind it.
-      if (payload.paymentMethod === "cart") {
-        const waUrl = buildWhatsAppOrderUrl(created);
-        window.open(waUrl, "_blank", "noopener,noreferrer");
-      }
       setDrawerOpen(false);
       setShowTokenView(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
+
+      // Launch the chosen action immediately inside the same tap (no extra click).
+      if (payload.paymentMethod === "cart") {
+        const waUrl = buildWhatsAppOrderUrl(created);
+        window.open(waUrl, "_blank", "noopener,noreferrer");
+      } else {
+        // Using a direct anchor click / location handoff avoids blank tabs on mobile browsers.
+        const upiUrl = buildUpiDeepLink({
+          totalAmount: created.totalAmount,
+          token: created.token,
+        });
+        window.location.href = upiUrl;
+      }
     }
   };
 
