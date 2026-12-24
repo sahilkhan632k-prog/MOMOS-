@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Flame, Lock, MapPin, Phone } from "lucide-react";
 import { cartConfig } from "@/config/cartConfig";
 import { buildUpiDeepLink, buildWhatsAppOrderUrl } from "@/lib/order";
+import { cleanVoiceSearchQuery, parseVoiceOrder } from "@/lib/voiceOrder";
 import { useCartStore } from "@/hooks/useCartStore";
 import { StatusHeader } from "@/components/StatusHeader";
 import { CategoryTabs } from "@/components/CategoryTabs";
@@ -150,6 +151,54 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleVoiceTranscript = (
+    transcript: string
+  ): { status: "added" | "sold-out" | "searched"; message: string } => {
+    const parsedOrder = parseVoiceOrder(transcript);
+
+    if (parsedOrder) {
+      if (isItemSoldOut(parsedOrder.item.id)) {
+        setActiveCategory("all");
+        setSearchQuery(parsedOrder.item.name);
+        return {
+          status: "sold-out",
+          message: `Sorry, ${parsedOrder.item.name} is currently Sold Out.`,
+        };
+      }
+
+      if (!ownerOverrides.isOpen) {
+        setActiveCategory("all");
+        setSearchQuery(parsedOrder.item.name);
+        return {
+          status: "sold-out",
+          message: "Cart is closed right now — showing the dish to browse.",
+        };
+      }
+
+      for (let i = 0; i < parsedOrder.quantity; i += 1) {
+        addItem(parsedOrder.item, parsedOrder.variant);
+      }
+
+      setActiveCategory("all");
+      setSearchQuery("");
+      const variantText = parsedOrder.variant
+        ? ` (${parsedOrder.variant.label})`
+        : "";
+      return {
+        status: "added",
+        message: `Added ${parsedOrder.quantity}× ${parsedOrder.item.name}${variantText} to your order!`,
+      };
+    }
+
+    const cleaned = cleanVoiceSearchQuery(transcript);
+    setActiveCategory("all");
+    setSearchQuery(cleaned);
+    return {
+      status: "searched",
+      message: `Showing results for "${cleaned}"`,
+    };
+  };
+
   const isDisplayingToken = Boolean(hydrated && activeOrder && showTokenView);
 
   return (
@@ -178,7 +227,7 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
         </main>
       ) : (
         <>
-          {/* Sticky Frosted-Glass Search & Category Filter Strip */}
+          {/* Sticky Frosted-Glass Search, Voice Mic & Category Filter Strip */}
           <CategoryTabs
             categories={cartConfig.categories}
             activeCategory={activeCategory}
@@ -186,6 +235,7 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
             counts={categoryCounts}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            onVoiceTranscript={handleVoiceTranscript}
           />
 
           <main
