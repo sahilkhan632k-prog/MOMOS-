@@ -164,7 +164,7 @@ export function AdminOrdersClient() {
       if (!document.hidden && loadOwnerSessionToken()) {
         void syncOrders(true);
       }
-    }, 4000);
+    }, 8000);
 
     window.addEventListener("storage", handleStorage);
     window.addEventListener(STORE_SYNC_EVENT, handleCustom);
@@ -506,7 +506,7 @@ export function AdminOrdersClient() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
           <p>
             <strong>Connected to Supabase Live Sync:</strong> Orders from
-            customers&apos; phones appear here every 4 seconds (PIN verified on
+            customers&apos; phones appear here every 8 seconds (PIN verified on
             the server). Storefront remains static HTML for sub-second QR loads.
           </p>
         </div>

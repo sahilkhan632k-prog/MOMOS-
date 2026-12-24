@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momo Cart V1 — Standalone Live Orders Admin</title>
+  <title>Kitchen Desk — Momo Cart V1</title>
   <style>
     :root {
       --rice: #fbf7f0;
@@ -695,13 +695,13 @@
       if (act === "del") void deleteOrder(id);
     });
 
-    // Live poll every 4 seconds when visible
+    // Live poll every 8 seconds (5–10s window) when visible
     setInterval(() => {
       if (!document.hidden && sessionToken && !$("adminApp").classList.contains("hidden")) {
         void syncShopStatus();
         void syncOrders(true);
       }
-    }, 4000);
+    }, 8000);
 
     // Boot
     if (sessionToken) {

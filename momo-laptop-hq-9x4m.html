@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momo Cart V1 — Laptop Super Portal (HQ)</title>
+  <style>
+    :root {
+      --rice: #fbf7f0;
+      --tray: #f2ebe0;
+      --paper: #ffffff;
+      --hairline: #e6ddd0;
+      --ink: #1c1917;
+      --ink-soft: #292524;
+      --stone: #6b6258;
+      --muted: #8e8275;
+      --chili: #c83e2b;
+      --chili-dark: #a93121;
+      --turmeric: #d97706;
+      --coriander: #15803d;
+      --sidebar-w: 248px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: var(--rice);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Brand Stamp */
+    .stamp {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+      background: var(--chili); color: var(--rice);
+      border: 2px dashed rgba(251,247,240,0.8); outline: 3px solid var(--chili);
+      font-weight: 900; font-size: 18px; letter-spacing: -0.04em;
+    }
+    .stamp.sm { width: 34px; height: 34px; font-size: 14px; outline-width: 2px; }
+    .stamp.lg { width: 56px; height: 56px; font-size: 22px; }
+
+    /* PIN Gate */
+    .pin-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(200,62,43,0.06), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(217,119,6,0.07), transparent 40%),
+        var(--rice);
+    }
+    .pin-card {
+      width: 100%; max-width: 400px; background: var(--paper);
+      border: 1px solid var(--hairline); border-radius: 28px;
+      padding: 34px 28px; text-align: center;
+      box-shadow: 0 18px 48px rgba(28,25,23,0.07);
+    }
+    .pin-eyebrow {
+      margin-top: 16px; font-size: 10.5px; font-weight: 700;
+      letter-spacing: 0.18em; color: var(--chili); text-transform: uppercase;
+    }
+    .pin-title { margin-top: 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.025em; }
+    .pin-sub { margin-top: 4px; font-size: 14px; color: var(--stone); }
+    .pin-dots { display: flex; justify-content: center; gap: 12px; margin: 24px 0 8px; }
+    .pin-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid #d5c9b8; background: var(--rice);
+      transition: all 0.14s ease;
+    }
+    .pin-dot.filled { border-color: var(--chili); background: var(--chili); transform: scale(1.12); }
+    .pin-err { color: var(--chili); font-size: 13.5px; font-weight: 700; min-height: 22px; margin-top: 6px; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .key {
+      min-height: 54px; border-radius: 16px; border: 1px solid var(--hairline);
+      background: var(--rice); color: var(--ink); font-size: 22px; font-weight: 700;
+      cursor: pointer; transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .key:hover { background: #fff; border-color: #cbbda8; }
+    .key:active { transform: scale(0.95); }
+    .key.alt { background: #fff; font-size: 13.5px; color: var(--stone); }
+
+    /* Desktop Shell */
+    .shell { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    aside.sidebar {
+      width: var(--sidebar-w); flex-shrink: 0;
+      background: var(--ink); color: var(--rice);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      border-right: 1px solid rgba(255,255,255,0.06);
+      padding: 20px 14px;
+    }
+    .sb-brand { display: flex; align-items: center; gap: 12px; padding: 0 6px 18px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .sb-eyebrow { font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; color: #f87171; text-transform: uppercase; }
+    .sb-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+
+    .sb-status {
+      margin: 14px 4px; padding: 10px 12px; border-radius: 14px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 700;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+    .dot.open { background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,0.18); }
+    .dot.closed { background: #f87171; box-shadow: 0 0 0 4px rgba(248,113,113,0.18); }
+
+    nav.sb-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; margin-top: 6px; }
+    .nav-btn {
+      width: 100%; border: none; background: transparent; color: rgba(251,247,240,0.72);
+      padding: 11px 12px; border-radius: 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 14px; font-weight: 600; text-align: left;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.07); color: var(--rice); }
+    .nav-btn.active { background: var(--chili); color: #fff; font-weight: 700; }
+    .nav-badge {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); color: #fff;
+    }
+    .nav-btn.active .nav-badge { background: rgba(0,0,0,0.22); }
+
+    .sb-foot {
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .sb-lock {
+      width: 100%; border: 1px solid rgba(255,255,255,0.14); background: transparent;
+      color: rgba(251,247,240,0.85); padding: 10px 12px; border-radius: 12px;
+      font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    .sb-lock:hover { background: rgba(255,255,255,0.08); }
+    .sb-note { font-size: 11px; color: rgba(251,247,240,0.45); text-align: center; }
+
+    /* Main Workspace */
+    .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    header.topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(251,247,240,0.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--hairline);
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .tb-left { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 220px; }
+    .tb-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+    .search-box { position: relative; flex: 1; min-width: 230px; max-width: 340px; }
+    .search-box input {
+      width: 100%; height: 40px; padding: 0 60px 0 14px;
+      border-radius: 12px; border: 1px solid var(--hairline); background: #fff;
+      font-size: 13.5px; color: var(--ink); outline: none;
+    }
+    .search-box input:focus { border-color: var(--chili); box-shadow: 0 0 0 3px rgba(200,62,43,0.12); }
+    .search-kbd {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      font-size: 10.5px; color: var(--muted); background: var(--tray);
+      border: 1px solid var(--hairline); padding: 1px 6px; border-radius: 6px;
+    }
+    .tb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sync-pill {
+      font-size: 11.5px; color: var(--stone); font-weight: 600;
+      padding: 6px 10px; border-radius: 999px; background: var(--tray);
+    }
+
+    /* Buttons */
+    .btn {
+      min-height: 40px; padding: 0 14px; border-radius: 11px;
+      border: 1px solid var(--hairline); background: #fff; color: var(--ink);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover { border-color: #cbbda8; }
+    .btn:active { transform: scale(0.97); }
+    .btn.green { background: #f0fdf4; color: var(--coriander); border-color: rgba(21,128,61,0.3); }
+    .btn.solid-green { background: var(--coriander); color: #fff; border-color: var(--coriander); }
+    .btn.solid-amber { background: var(--turmeric); color: #fff; border-color: var(--turmeric); }
+    .btn.solid-ink { background: var(--ink); color: var(--rice); border-color: var(--ink); }
+    .btn.solid-red { background: var(--chili); color: #fff; border-color: var(--chili); }
+    .btn.solid-red:hover { background: var(--chili-dark); }
+    .btn.lg { min-height: 50px; padding: 0 22px; font-size: 15px; border-radius: 14px; }
+
+    /* Content Area */
+    main.content { padding: 22px 24px 48px; max-width: 1400px; width: 100%; }
+
+    /* KPI Strip */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    .kpi {
+      background: #fff; border: 1px solid var(--hairline); border-radius: 18px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: var(--stone); text-transform: uppercase; }
+    .kpi-val { font-size: 30px; font-weight: 800; letter-spacing: -0.025em; margin-top: 6px; line-height: 1; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .kpi-val.red { color: var(--chili); }
+    .kpi-val.green { color: var(--coriander); }
+
+    /* 3-Column Kanban Kitchen Board */
+    .kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+    .col {
+      background: rgba(242,235,224,0.55); border: 1px solid var(--hairline);
+      border-radius: 20px; padding: 14px; min-height: 360px;
+    }
+    .col-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 4px 12px; border-bottom: 1px dashed #d8cebe; margin-bottom: 12px;
+    }
+    .col-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .col-count {
+      font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+      background: #fff; border: 1px solid var(--hairline);
+    }
+    .col-body { display: flex; flex-direction: column; gap: 12px; }
+    .col-empty { text-align: center; padding: 36px 12px; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+    /* Order Ticket Card */
+    .ticket {
+      background: #fff; border: 1px solid var(--hairline); border-radius: 16px;
+      padding: 14px; box-shadow: 0 2px 8px rgba(28,25,23,0.03);
+    }
+    .ticket.is-new { border-left: 4px solid var(--chili); }
+    .ticket.is-preparing { border-left: 4px solid var(--turmeric); }
+    .ticket.is-ready { border-left: 4px solid var(--coriander); }
+    .t-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .t-token { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+    .t-meta { font-size: 11px; color: var(--stone); margin-top: 4px; }
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
+      background: var(--tray); color: var(--ink);
+    }
+    .tag.paid { background: #f0fdf4; color: var(--coriander); }
+    .tag.pending { background: #fef3c7; color: #92400e; }
+    .tag.new { background: #fff5f3; color: var(--chili); }
+    .tag.preparing { background: #fef3c7; color: #92400e; }
+    .tag.ready { background: #f0fdf4; color: var(--coriander); }
+    .tag.completed { background: var(--tray); color: var(--stone); }
+
+    .t-items { list-style: none; margin: 10px 0; padding: 9px 0; border-block: 1px dashed var(--hairline); display: flex; flex-direction: column; gap: 5px; }
+    .t-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 600; }
+    .diet {
+      display: inline-block; width: 9px; height: 9px; border-radius: 2px;
+      margin-right: 5px; vertical-align: middle; border: 1.5px solid var(--coriander);
+      background: radial-gradient(circle, var(--coriander) 40%, transparent 45%);
+    }
+    .diet.nonveg {
+      border-color: var(--chili);
+      background: radial-gradient(circle, var(--chili) 40%, transparent 45%);
+    }
+    .t-foot { display: flex; justify-content: space-between; align-items: center; }
+    .t-spice { font-size: 12px; font-weight: 700; color: var(--chili); }
+    .t-amt { font-size: 18px; font-weight: 800; }
+    .t-cust {
+      margin-top: 8px; padding: 6px 10px; border-radius: 9px; background: var(--rice);
+      display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
+    }
+    .t-cust a { color: var(--coriander); font-weight: 700; text-decoration: none; }
+    .t-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .t-actions .grow { flex: 1; }
+
+    /* Cards / Panels */
+    .panel {
+      background: #fff; border: 1px solid var(--hairline); border-radius: 20px; padding: 20px;
+    }
+    .panel h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .panel-sub { font-size: 13px; color: var(--stone); margin-top: 2px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+    /* Controls */
+    .wait-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+    .wait-btn {
+      min-height: 44px; border-radius: 12px; border: 1px solid var(--hairline);
+      background: var(--rice); font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    .wait-btn.active { background: var(--chili); color: #fff; border-color: var(--chili); }
+    input[type="range"] { width: 100%; margin-top: 14px; accent-color: var(--chili); cursor: pointer; }
+    .text-in {
+      width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px;
+      border: 1px solid var(--hairline); background: var(--rice); font-size: 14px; color: var(--ink);
+    }
+    .text-in:focus { outline: none; border-color: var(--chili); background: #fff; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--hairline);
+      background: var(--rice); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--chili); }
+
+    /* Stock Grid */
+    .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 14px; }
+    .stock-item {
+      border: 1px solid var(--hairline); border-radius: 14px; padding: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--rice);
+    }
+    .stock-item.soldout { opacity: 0.7; }
+    .stock-name { font-size: 13.5px; font-weight: 700; }
+    .stock-item.soldout .stock-name { text-decoration: line-through; color: var(--stone); }
+    .stock-price { font-size: 11px; color: var(--stone); margin-top: 2px; }
+
+    /* Charts */
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .bar-label { width: 170px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { flex: 1; height: 14px; border-radius: 999px; background: var(--tray); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--chili); }
+    .bar-fill.gold { background: var(--turmeric); }
+    .bar-fill.green { background: var(--coriander); }
+    .bar-val { width: 70px; text-align: right; font-size: 12.5px; font-weight: 700; }
+
+    .split-bar { display: flex; height: 26px; border-radius: 10px; overflow: hidden; background: var(--tray); margin-top: 14px; }
+    .split-upi { background: var(--coriander); transition: width 0.3s ease; }
+    .split-cash { background: var(--turmeric); transition: width 0.3s ease; }
+
+    .hour-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; margin-top: 18px; padding-top: 12px; border-bottom: 1px solid var(--hairline); }
+    .hour-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+    .hour-bar { width: 100%; max-width: 36px; background: var(--chili); border-radius: 6px 6px 0 0; min-height: 2px; }
+    .hour-lbl { font-size: 10px; color: var(--stone); font-weight: 700; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--stone); padding: 10px 12px;
+      border-bottom: 2px solid var(--hairline); white-space: nowrap;
+    }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+    tr:hover td { background: rgba(242,235,224,0.35); }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 60;
+      background: var(--ink); color: var(--rice); padding: 12px 18px;
+      border-radius: 14px; font-size: 13.5px; font-weight: 700;
+      box-shadow: 0 12px 32px rgba(28,25,23,0.22);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .toast.hidden-toast { opacity: 0; transform: translateY(16px); pointer-events: none; }
+
+    pre.code {
+      margin-top: 10px; padding: 12px 14px; border-radius: 12px;
+      background: var(--ink); color: #fde68a; font-size: 12px; overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1060px) {
+      .kanban { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+      aside.sidebar { width: 208px; }
+    }
+    @media (max-width: 760px) {
+      .shell { flex-direction: column; }
+      aside.sidebar { width: 100%; height: auto; position: static; }
+      nav.sb-nav { flex-direction: row; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <!-- SECURE PIN GATE -->
+  <section id="pinScreen" class="pin-wrap">
+    <div class="pin-card">
+      <div class="stamp lg">M</div>
+      <div class="pin-eyebrow mono">Desktop Command Center</div>
+      <h1 class="pin-title">Momo Cart HQ</h1>
+      <p class="pin-sub">Enter your 6-digit Owner PIN (5 tries / 15-min lockout)</p>
+      <div class="pin-dots" id="pinDots">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <div class="pin-err" id="pinErr"></div>
+      <div class="keypad">
+        <button class="key" data-d="1">1</button><button class="key" data-d="2">2</button><button class="key" data-d="3">3</button>
+        <button class="key" data-d="4">4</button><button class="key" data-d="5">5</button><button class="key" data-d="6">6</button>
+        <button class="key" data-d="7">7</button><button class="key" data-d="8">8</button><button class="key" data-d="9">9</button>
+        <button class="key alt" id="pinClear">Clear</button>
+        <button class="key" data-d="0">0</button>
+        <button class="key alt" id="pinBack">⌫</button>
+      </div>
+      <p style="margin-top:18px;font-size:11.5px;color:var(--muted);">
+        Verified server-side by Supabase • Zero PIN stored in this file
+      </p>
+    </div>
+  </section>
+
+  <!-- SUPER PORTAL SHELL -->
+  <div id="hqApp" class="shell hidden">
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <div class="stamp sm">M</div>
+        <div>
+          <div class="sb-eyebrow mono">Super Portal</div>
+          <div class="sb-title">Momo Cart HQ</div>
+        </div>
+      </div>
+
+      <div class="sb-status">
+        <span><span class="dot open" id="sbDot"></span><span id="sbStateTxt">OPEN NOW</span></span>
+        <span class="mono tabular" id="sbWaitTxt">~6m</span>
+      </div>
+
+      <nav class="sb-nav" id="sbNav">
+        <button class="nav-btn active" data-view="orders">
+          <span>🔥 Live Orders</span>
+          <span class="nav-badge tabular" id="navActiveBadge">0</span>
+        </button>
+        <button class="nav-btn" data-view="controls">
+          <span>⚙️ Shop Controls</span>
+          <span class="nav-badge tabular" id="navSoldOutBadge">0</span>
+        </button>
+        <button class="nav-btn" data-view="analytics">
+          <span>📊 Analytics &amp; Galla</span>
+        </button>
+        <button class="nav-btn" data-view="history">
+          <span>🧾 Order History</span>
+          <span class="nav-badge tabular" id="navTotalBadge">0</span>
+        </button>
+        <button class="nav-btn" data-view="security">
+          <span>🛡️ Security &amp; System</span>
+        </button>
+      </nav>
+
+      <div class="sb-foot">
+        <button class="sb-lock" id="lockBtn">🔒 Lock &amp; Revoke Session</button>
+        <div class="sb-note mono">Laptop Edition • Live Supabase</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="tb-left">
+          <h1 class="tb-title" id="viewTitle">Live Orders Board</h1>
+          <div class="search-box">
+            <input type="search" id="globalSearch" placeholder="Search token, dish, phone…" />
+            <span class="search-kbd mono">Ctrl K</span>
+          </div>
+        </div>
+        <div class="tb-actions">
+          <span class="sync-pill mono" id="syncPill">Syncing…</span>
+          <button class="btn" id="testBellBtn" title="Test kitchen bell">🔊 Test Bell</button>
+          <button class="btn green" id="soundBtn">🔔 Bell On</button>
+          <button class="btn" id="refreshBtn">↻ Refresh</button>
+          <button class="btn solid-red" id="topShutdownBtn">■ Shut Down</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: LIVE ORDERS KANBAN -->
+        <section id="view-orders">
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label mono">Active Queue</div>
+              <div class="kpi-val red tabular" id="kpiActive">0</div>
+              <div class="kpi-sub">New + Preparing + Ready</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label mono">Today&apos;s Orders</div>
+              <div class="kpi-val tabular" id="kpiOrders">0</div>
+              <div class="kpi-sub" id="kpiDoneSub">0 completed</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label mono">Galla / Revenue</div>
+              <div class="kpi-val green tabular" id="kpiRev">₹0</div>
+              <div class="kpi-sub" id="kpiAvgSub">Avg ₹0 / order</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label mono">UPI vs Cash</div>
+              <div class="kpi-val tabular" id="kpiSplit">0 / 0</div>
+              <div class="kpi-sub" id="kpiSplitAmt">UPI ₹0 • Cash ₹0</div>
+            </div>
+          </div>
+
+          <div class="kanban">
+            <div class="col">
+              <div class="col-head">
+                <span class="col-title"><span style="color:var(--chili);">●</span> New Tickets</span>
+                <span class="col-count mono tabular" id="cntNew">0</span>
+              </div>
+              <div class="col-body" id="colNew"></div>
+            </div>
+            <div class="col">
+              <div class="col-head">
+                <span class="col-title"><span style="color:var(--turmeric);">●</span> Preparing</span>
+                <span class="col-count mono tabular" id="cntPrep">0</span>
+              </div>
+              <div class="col-body" id="colPrep"></div>
+            </div>
+            <div class="col">
+              <div class="col-head">
+                <span class="col-title"><span style="color:var(--coriander);">●</span> Ready for Pickup</span>
+                <span class="col-count mono tabular" id="cntReady">0</span>
+              </div>
+              <div class="col-body" id="colReady"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: SHOP CONTROLS -->
+        <section id="view-controls" class="hidden">
+          <div class="grid-2">
+            <div class="panel">
+              <h2>Shop Status &amp; Emergency Shutdown</h2>
+              <p class="panel-sub">Syncs live across momos000.vercel.app &amp; every customer&apos;s phone within ~5 seconds.</p>
+              <div style="margin-top:16px;">
+                <button class="btn solid-red lg" style="width:100%;" id="ctrlShutdownBtn">■ Shut Down Business (Show Cat Meme Screen)</button>
+              </div>
+              <div style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--hairline);">
+                <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">Closed Screen Reopen Message</label>
+                <div style="display:flex;gap:8px;">
+                  <input type="text" maxlength="120" id="reopenInput" class="text-in" placeholder="e.g. Opening at 4:00 PM today!" />
+                  <button class="btn solid-ink" id="saveReopenBtn">Save</button>
+                </div>
+                <div class="preset-row">
+                  <button class="chip" data-msg="We'll be back very soon!">Back very soon</button>
+                  <button class="chip" data-msg="Opening at 4:00 PM today!">Today 4:00 PM</button>
+                  <button class="chip" data-msg="Opening tomorrow at 4:00 PM!">Tomorrow 4:00 PM</button>
+                  <button class="chip" data-msg="Sold out for tonight! Back tomorrow.">Sold out tonight</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                <div>
+                  <h2>Estimated Wait Time</h2>
+                  <p class="panel-sub">Displayed on every customer&apos;s sticky status bar (3–20 mins).</p>
+                </div>
+                <span class="mono tabular" id="waitBig" style="font-size:22px;font-weight:800;background:var(--ink);color:var(--rice);padding:6px 14px;border-radius:12px;">~6m</span>
+              </div>
+              <div class="wait-btns" id="waitBtns">
+                <button class="wait-btn tabular" data-w="5">5 min</button>
+                <button class="wait-btn tabular" data-w="10">10 min</button>
+                <button class="wait-btn tabular" data-w="15">15 min</button>
+                <button class="wait-btn tabular" data-w="20">20 min</button>
+              </div>
+              <input type="range" id="waitSlider" min="3" max="20" step="1" value="6" />
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px;" class="mono tabular">
+                <span>3m</span><span>10m</span><span>15m</span><span>20m</span>
+              </div>
+              <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                <button class="btn solid-ink" id="saveWaitBtn">Update Wait Time</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <h2>Menu Stock Matrix (11 Dishes)</h2>
+                <p class="panel-sub">Toggle any item Sold Out — updates every customer&apos;s menu and blocks orders server-side.</p>
+              </div>
+              <button class="btn" id="allInStockBtn">↻ Mark All In Stock</button>
+            </div>
+            <div class="stock-grid" id="stockGrid"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: ANALYTICS & GALLA -->
+        <section id="view-analytics" class="hidden">
+          <div class="grid-2">
+            <div class="panel">
+              <h2>Top Selling Dishes</h2>
+              <p class="panel-sub">Ranked by plates / units ordered in loaded history.</p>
+              <div id="topDishesChart" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="panel">
+              <h2>Payment Split (UPI vs Cash)</h2>
+              <p class="panel-sub">Zero-fee UPI vs Pay at Cart breakdown.</p>
+              <div class="split-bar">
+                <div class="split-upi" id="splitUpiBar" style="width:50%;"></div>
+                <div class="split-cash" id="splitCashBar" style="width:50%;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:14px;font-weight:700;" class="tabular">
+                <span style="color:var(--coriander);" id="splitUpiLbl">UPI: ₹0 (0%)</span>
+                <span style="color:var(--turmeric);" id="splitCashLbl">Cash: ₹0 (0%)</span>
+              </div>
+              <div style="margin-top:22px;padding-top:14px;border-top:1px dashed var(--hairline);">
+                <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Spice Level Preference</div>
+                <div id="spiceBreakdown"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;">
+            <h2>Hourly Order Rush (IST)</h2>
+            <p class="panel-sub">See which hours are busiest at your Delhi cart.</p>
+            <div class="hour-chart" id="hourChart"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: ORDER HISTORY & CSV EXPORT -->
+        <section id="view-history" class="hidden">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+              <div>
+                <h2>Order History &amp; Daily Galla Export</h2>
+                <p class="panel-sub">Up to 100 latest orders synced from Supabase. Uses search box above.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <select id="historyFilter" class="btn" style="padding-right:10px;">
+                  <option value="all">All Statuses</option>
+                  <option value="new">New</option>
+                  <option value="preparing">Preparing</option>
+                  <option value="ready">Ready</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <button class="btn" id="clearDoneBtn">🗑 Clear Completed</button>
+                <button class="btn solid-ink" id="exportCsvBtn">⬇ Export CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Token</th>
+                    <th>Time (IST)</th>
+                    <th>Items</th>
+                    <th>Spice</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th>Customer</th>
+                    <th style="text-align:right;">Total</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: SECURITY & SYSTEM -->
+        <section id="view-security" class="hidden">
+          <div class="grid-2">
+            <div class="panel">
+              <h2>Live Connection Health</h2>
+              <p class="panel-sub">Direct status of your Supabase backend (Mumbai `ap-south-1`).</p>
+              <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;font-size:14px;">
+                <div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--rice);border-radius:12px;">
+                  <strong>Supabase Endpoint</strong>
+                  <span class="mono" style="font-size:12px;">ombltbiarklojqxaoyjb</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--rice);border-radius:12px;">
+                  <strong>API Ping Latency</strong>
+                  <span class="mono tabular" id="pingMs" style="font-weight:700;color:var(--coriander);">—</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--rice);border-radius:12px;">
+                  <strong>Session Security</strong>
+                  <span style="color:var(--coriander);font-weight:700;">64-char revocable token (12h)</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--rice);border-radius:12px;">
+                  <strong>Customer QR Storefront</strong>
+                  <a href="https://momos000.vercel.app" target="_blank" rel="noopener noreferrer" style="color:var(--chili);font-weight:700;">momos000.vercel.app ↗</a>
+                </div>
+              </div>
+              <div style="margin-top:14px;">
+                <button class="btn" id="pingBtn">Run Latency Ping</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h2>Active Security Protections</h2>
+              <p class="panel-sub">Verified server-side inside Postgres.</p>
+              <ul style="margin-top:14px;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--ink-soft);">
+                <li><strong>6-digit salted SHA-256 PIN</strong> stored only in <code class="mono">private.owner_auth</code></li>
+                <li><strong>5-try / 15-minute lockout</strong> stops brute-force guessing</li>
+                <li><strong>Server-side pricing</strong> (<code class="mono">place_momo_order</code>) prevents ₹0 spoofing</li>
+                <li><strong>Closed-shop &amp; sold-out blocks</strong> enforced in Postgres</li>
+                <li><strong>Atomic daily tokens</strong> (<code class="mono">T-104</code>, <code class="mono">T-105</code>…) prevent duplicates</li>
+                <li><strong>Device Lock Blueprint</strong> ready inside <code class="mono">DEVICE_LOCK_PLAN.md</code></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;">
+            <h2>Rotate Your 6-Digit PIN (Supabase Dashboard → SQL Editor)</h2>
+            <p class="panel-sub">Replace <code class="mono">YOUR_NEW_PIN</code> and run in Supabase SQL Editor. All active devices keep working after re-login.</p>
+            <pre class="code mono">update private.owner_auth
+set pin_hash = encode(sha256(convert_to(pin_salt || ':YOUR_NEW_PIN', 'UTF8')), 'hex'),
+    failed_attempts = 0, locked_until = null
+where id = 'main';</pre>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden-toast">Saved</div>
+
+  <script>
+    const SUPABASE_URL = "https://ombltbiarklojqxaoyjb.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_wAnyok0-Vomddrq_MJLkoA_DfFJg_aO";
+    const SESSION_KEY = "momocart_hq_laptop_session_token";
+    const PIN_LENGTH = 6;
+
+    const MENU_CATALOG = [
+      { id: "veg-steamed-momos", name: "Veg Steamed Momos", price: "₹40 / ₹70", isVeg: true },
+      { id: "paneer-steamed-momos", name: "Paneer Steamed Momos", price: "₹50 / ₹90", isVeg: true },
+      { id: "chicken-steamed-momos", name: "Chicken Steamed Momos", price: "₹50 / ₹90", isVeg: false },
+      { id: "veg-kurkure-momos", name: "Veg Kurkure Momos", price: "₹60 / ₹110", isVeg: true },
+      { id: "paneer-kurkure-momos", name: "Paneer Kurkure Momos", price: "₹70 / ₹130", isVeg: true },
+      { id: "chicken-kurkure-momos", name: "Chicken Kurkure Momos", price: "₹70 / ₹130", isVeg: false },
+      { id: "chilli-garlic-pan-fried-momos", name: "Chilli Garlic Pan-Fried Momos", price: "₹100 / ₹120", isVeg: true },
+      { id: "extra-fiery-red-chutney", name: "Extra Fiery Red Chutney", price: "₹10", isVeg: true },
+      { id: "classic-mayonnaise-dip", name: "Classic Mayonnaise Dip", price: "₹10", isVeg: true },
+      { id: "chilled-mint-mojito", name: "Chilled Mint Mojito", price: "₹49", isVeg: true },
+      { id: "cold-coffee", name: "Cold Coffee", price: "₹59", isVeg: true },
+    ];
+
+    const VIEW_TITLES = {
+      orders: "Live Orders Board",
+      controls: "Shop Controls & Stock Matrix",
+      analytics: "Analytics & Daily Galla",
+      history: "Order History & CSV Export",
+      security: "Security & System Health",
+    };
+
+    const sbHeaders = {
+      apikey: SUPABASE_KEY,
+      Authorization: "Bearer " + SUPABASE_KEY,
+      "Content-Type": "application/json",
+    };
+
+    let sessionToken = sessionStorage.getItem(SESSION_KEY) || "";
+    let pin = "";
+    let activeView = "orders";
+    let searchTerm = "";
+    let historyStatus = "all";
+    let soundOn = true;
+    let lastCount = null;
+    let lastSyncAt = null;
+    let ordersCache = [];
+    let shopState = {
+      isOpen: true,
+      waitTimeMins: 6,
+      reopenMessage: "We'll open back up at 4:00 PM today!",
+      soldOutIds: {},
+    };
+    let toastTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
+    function digitsOnly(str) {
+      return String(str ?? "").replace(/\D/g, "").slice(0, 10);
+    }
+
+    function safeCsvCell(val) {
+      let s = String(val ?? "").replace(/"/g, '""');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s}"`;
+    }
+
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden-toast");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden-toast"), 2200);
+    }
+
+    function playChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1175, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.48);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+      } catch {}
+    }
+
+    function formatTime(iso) {
+      try {
+        return new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true
+        }).format(new Date(iso));
+      } catch { return ""; }
+    }
+
+    function mapOrder(r) {
+      return {
+        id: r.id,
+        token: r.token,
+        items: Array.isArray(r.items) ? r.items : [],
+        totalItems: Number(r.total_items) || 0,
+        totalAmount: Number(r.total_amount) || 0,
+        spiceLevel: r.spice_level || "Medium",
+        customerName: r.customer_name || "",
+        customerPhone: r.customer_phone || "",
+        paymentMethod: r.payment_method || "cart",
+        paymentStatus: r.payment_status || "",
+        kitchenStatus: r.kitchen_status || "new",
+        waitTimeMins: Number(r.wait_time_mins) || 6,
+        createdAt: r.created_at,
+      };
+    }
+
+    function matchesSearch(o) {
+      if (!searchTerm) return true;
+      const hay = [
+        o.token,
+        o.customerName,
+        o.customerPhone,
+        o.spiceLevel,
+        o.paymentMethod,
+        ...o.items.map((i) => `${i.name} ${i.variantLabel || ""}`),
+      ].join(" ").toLowerCase();
+      return hay.includes(searchTerm);
+    }
+
+    async function syncShopStatus() {
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/shop_status?id=eq.main&select=is_open,wait_time_mins,reopen_message,sold_out_ids`, {
+          headers: sbHeaders, cache: "no-store",
+        });
+        if (!res.ok) return;
+        const ms = Math.round(performance.now() - t0);
+        $("pingMs").textContent = `${ms} ms`;
+        const rows = await res.json();
+        if (rows[0]) {
+          shopState = {
+            isOpen: Boolean(rows[0].is_open),
+            waitTimeMins: Number(rows[0].wait_time_mins) || 6,
+            reopenMessage: rows[0].reopen_message || "",
+            soldOutIds: rows[0].sold_out_ids && typeof rows[0].sold_out_ids === "object" ? rows[0].sold_out_ids : {},
+          };
+          renderControls();
+        }
+      } catch {}
+    }
+
+    async function syncOrders(playAlert) {
+      if (!sessionToken) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_orders`, {
+          method: "POST",
+          headers: sbHeaders,
+          body: JSON.stringify({ p_session_token: sessionToken }),
+          cache: "no-store",
+        });
+        if (res.status === 401 || res.status === 403) {
+          lockDashboard("Session expired — please sign in again.");
+          return;
+        }
+        if (!res.ok) return;
+        const rows = await res.json();
+        const next = Array.isArray(rows) ? rows.map(mapOrder) : [];
+        if (playAlert && soundOn && lastCount !== null && next.length > lastCount) {
+          playChime();
+          toast("🔔 New order received!");
+        }
+        lastCount = next.length;
+        ordersCache = next;
+        lastSyncAt = new Date();
+        $("syncPill").textContent = `Live • ${formatTime(lastSyncAt.toISOString())}`;
+        renderAllData();
+      } catch {
+        $("syncPill").textContent = "Offline — retrying";
+      }
+    }
+
+    async function patchShop(payload, okMsg) {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_update_shop_status`, {
+          method: "POST",
+          headers: sbHeaders,
+          body: JSON.stringify({
+            p_session_token: sessionToken,
+            p_is_open: payload.isOpen ?? null,
+            p_wait_time_mins: payload.waitTimeMins ?? null,
+            p_reopen_message: payload.reopenMessage ?? null,
+            p_sold_out_ids: payload.soldOutIds ?? null,
+          }),
+        });
+        if (res.status === 401 || res.status === 403) {
+          lockDashboard("Session expired — please sign in again.");
+          return;
+        }
+        if (!res.ok) { toast("Update failed — check internet"); return; }
+        const row = await res.json();
+        if (row) {
+          shopState = {
+            isOpen: Boolean(row.is_open),
+            waitTimeMins: Number(row.wait_time_mins) || 6,
+            reopenMessage: row.reopen_message || "",
+            soldOutIds: row.sold_out_ids && typeof row.sold_out_ids === "object" ? row.sold_out_ids : {},
+          };
+        }
+        renderControls();
+        toast(okMsg);
+      } catch {
+        toast("Network error");
+      }
+    }
+
+    async function updateOrder(id, nextStatus, nextPaidText) {
+      ordersCache = ordersCache.map((o) => {
+        if (o.id !== id) return o;
+        return {
+          ...o,
+          kitchenStatus: nextStatus ?? o.kitchenStatus,
+          paymentStatus: nextPaidText ?? o.paymentStatus,
+        };
+      });
+      renderAllData();
+      await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_update_order`, {
+        method: "POST",
+        headers: sbHeaders,
+        body: JSON.stringify({
+          p_session_token: sessionToken,
+          p_order_id: id,
+          p_kitchen_status: nextStatus ?? null,
+          p_payment_status: nextPaidText ?? null,
+        }),
+      });
+      toast(nextStatus ? `Moved to ${nextStatus.toUpperCase()}` : "Marked Paid");
+    }
+
+    async function deleteOrder(id) {
+      ordersCache = ordersCache.filter((o) => o.id !== id);
+      lastCount = ordersCache.length;
+      renderAllData();
+      await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_delete_order`, {
+        method: "POST",
+        headers: sbHeaders,
+        body: JSON.stringify({ p_session_token: sessionToken, p_order_id: id }),
+      });
+      toast("Order deleted");
+    }
+
+    async function clearCompleted() {
+      ordersCache = ordersCache.filter((o) => o.kitchenStatus !== "completed");
+      lastCount = ordersCache.length;
+      renderAllData();
+      await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_clear_completed`, {
+        method: "POST",
+        headers: sbHeaders,
+        body: JSON.stringify({ p_session_token: sessionToken }),
+      });
+      toast("Completed orders cleared");
+    }
+
+    function renderTicketHtml(o) {
+      const isPaid = String(o.paymentStatus).includes("Marked Paid");
+      const payLabel = isPaid ? "PAID" : (o.paymentMethod === "upi" ? "UPI PENDING" : "CASH");
+      const payClass = isPaid ? "paid" : (o.paymentMethod === "upi" ? "pending" : "");
+      const cleanPhone = digitsOnly(o.customerPhone);
+      const nextAct =
+        o.kitchenStatus === "new"
+          ? `<button class="btn solid-amber grow" data-act="status" data-next="preparing" data-id="${escapeHtml(o.id)}">Start Preparing</button>`
+          : o.kitchenStatus === "preparing"
+            ? `<button class="btn solid-green grow" data-act="status" data-next="ready" data-id="${escapeHtml(o.id)}">Mark Ready</button>`
+            : `<button class="btn solid-ink grow" data-act="status" data-next="completed" data-id="${escapeHtml(o.id)}">Complete</button>`;
+
+      return `
+        <article class="ticket is-${o.kitchenStatus}">
+          <div class="t-head">
+            <div>
+              <div class="t-token tabular">${escapeHtml(o.token)}</div>
+              <div class="t-meta mono tabular">${escapeHtml(formatTime(o.createdAt))} • ~${o.waitTimeMins}m</div>
+            </div>
+            <span class="tag ${payClass}">${payLabel}</span>
+          </div>
+          <ul class="t-items">
+            ${o.items.map((it) => `
+              <li class="t-row">
+                <span><span class="diet ${it.isVeg ? "" : "nonveg"}"></span><span class="mono tabular">${it.quantity}×</span> ${escapeHtml(it.name)}${it.variantLabel ? ` (${escapeHtml(it.variantLabel)})` : ""}</span>
+                <span class="tabular">₹${(Number(it.price) || 0) * (Number(it.quantity) || 0)}</span>
+              </li>`).join("")}
+          </ul>
+          <div class="t-foot">
+            <span class="t-spice">🌶 ${escapeHtml(o.spiceLevel)}</span>
+            <span class="t-amt tabular">₹${o.totalAmount}</span>
+          </div>
+          ${(o.customerName || cleanPhone) ? `
+            <div class="t-cust">
+              <strong>${escapeHtml(o.customerName || "Guest")}</strong>
+              ${cleanPhone.length === 10 ? `<a href="tel:+91${cleanPhone}" class="mono">📞 ${cleanPhone}</a>` : ""}
+            </div>` : ""}
+          <div class="t-actions">
+            ${nextAct}
+            ${!isPaid ? `<button class="btn green" data-act="paid" data-id="${escapeHtml(o.id)}">Paid</button>` : ""}
+            <button class="btn" data-act="del" data-id="${escapeHtml(o.id)}" title="Delete">🗑</button>
+          </div>
+        </article>`;
+    }
+
+    function renderAllData() {
+      const orders = ordersCache;
+      const filtered = orders.filter(matchesSearch);
+
+      // KPI stats (across all loaded orders)
+      const activeList = orders.filter((o) => o.kitchenStatus !== "completed");
+      const doneList = orders.filter((o) => o.kitchenStatus === "completed");
+      const totalRev = orders.reduce((s, o) => s + o.totalAmount, 0);
+      const upiOrders = orders.filter((o) => o.paymentMethod === "upi");
+      const cashOrders = orders.filter((o) => o.paymentMethod !== "upi");
+      const upiRev = upiOrders.reduce((s, o) => s + o.totalAmount, 0);
+      const cashRev = cashOrders.reduce((s, o) => s + o.totalAmount, 0);
+
+      $("kpiActive").textContent = String(activeList.length);
+      $("kpiOrders").textContent = String(orders.length);
+      $("kpiDoneSub").textContent = `${doneList.length} completed`;
+      $("kpiRev").textContent = `₹${totalRev}`;
+      $("kpiAvgSub").textContent = `Avg ₹${orders.length ? Math.round(totalRev / orders.length) : 0} / order`;
+      $("kpiSplit").textContent = `${upiOrders.length} / ${cashOrders.length}`;
+      $("kpiSplitAmt").textContent = `UPI ₹${upiRev} • Cash ₹${cashRev}`;
+      $("navActiveBadge").textContent = String(activeList.length);
+      $("navTotalBadge").textContent = String(orders.length);
+
+      // Kanban columns
+      const newL = filtered.filter((o) => o.kitchenStatus === "new");
+      const prepL = filtered.filter((o) => o.kitchenStatus === "preparing");
+      const readyL = filtered.filter((o) => o.kitchenStatus === "ready");
+      $("cntNew").textContent = String(newL.length);
+      $("cntPrep").textContent = String(prepL.length);
+      $("cntReady").textContent = String(readyL.length);
+      $("colNew").innerHTML = newL.length ? newL.map(renderTicketHtml).join("") : `<div class="col-empty">No new tickets 🎉</div>`;
+      $("colPrep").innerHTML = prepL.length ? prepL.map(renderTicketHtml).join("") : `<div class="col-empty">Steamer is free</div>`;
+      $("colReady").innerHTML = readyL.length ? readyL.map(renderTicketHtml).join("") : `<div class="col-empty">Nothing waiting</div>`;
+
+      // Analytics
+      const dishMap = new Map();
+      const spiceMap = { "Mild": 0, "Medium (Delhi Style)": 0, "Extra Spicy": 0 };
+      const hourMap = new Array(24).fill(0);
+      for (const o of orders) {
+        if (spiceMap[o.spiceLevel] !== undefined) spiceMap[o.spiceLevel] += 1;
+        try {
+          const hr = Number(new Intl.DateTimeFormat("en-IN", {
+            timeZone: "Asia/Kolkata", hour: "numeric", hour12: false
+          }).format(new Date(o.createdAt)));
+          if (hr >= 0 && hr < 24) hourMap[hr] += 1;
+        } catch {}
+        for (const it of o.items) {
+          const key = it.name;
+          dishMap.set(key, (dishMap.get(key) || 0) + (Number(it.quantity) || 1));
+        }
+      }
+      const topDishes = [...dishMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const maxDish = topDishes[0]?.[1] || 1;
+      $("topDishesChart").innerHTML = topDishes.length
+        ? topDishes.map(([name, qty]) => `
+            <div class="bar-row">
+              <div class="bar-label">${escapeHtml(name)}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.round((qty / maxDish) * 100)}%;"></div></div>
+              <div class="bar-val mono tabular">${qty} sold</div>
+            </div>`).join("")
+        : `<p style="color:var(--muted);font-size:13.5px;padding:12px 0;">No orders yet to rank.</p>`;
+
+      const sumPay = upiRev + cashRev || 1;
+      const upiPct = Math.round((upiRev / sumPay) * 100);
+      const cashPct = upiRev + cashRev ? 100 - upiPct : 0;
+      $("splitUpiBar").style.width = `${upiPct}%`;
+      $("splitCashBar").style.width = `${cashPct}%`;
+      $("splitUpiLbl").textContent = `UPI: ₹${upiRev} (${upiPct}%)`;
+      $("splitCashLbl").textContent = `Cash: ₹${cashRev} (${cashPct}%)`;
+
+      const maxSp = Math.max(1, ...Object.values(spiceMap));
+      $("spiceBreakdown").innerHTML = Object.entries(spiceMap).map(([lbl, cnt]) => `
+        <div class="bar-row">
+          <div class="bar-label" style="width:150px;">${escapeHtml(lbl)}</div>
+          <div class="bar-track"><div class="bar-fill ${lbl.includes("Extra") ? "" : lbl.includes("Medium") ? "gold" : "green"}" style="width:${Math.round((cnt / maxSp) * 100)}%;"></div></div>
+          <div class="bar-val mono tabular">${cnt}</div>
+        </div>`).join("");
+
+      const activeHours = [];
+      for (let h = 11; h <= 23; h++) activeHours.push(h);
+      const maxHr = Math.max(1, ...activeHours.map((h) => hourMap[h]));
+      $("hourChart").innerHTML = activeHours.map((h) => {
+        const c = hourMap[h];
+        const pct = Math.round((c / maxHr) * 100);
+        const lbl = h === 12 ? "12p" : h > 12 ? `${h - 12}p` : `${h}a`;
+        return `<div class="hour-col" title="${lbl}: ${c} orders">
+          <span class="mono tabular" style="font-size:10px;color:var(--stone);font-weight:700;">${c || ""}</span>
+          <div class="hour-bar" style="height:${c ? Math.max(8, pct) : 2}%;opacity:${c ? 1 : 0.2};"></div>
+          <span class="hour-lbl mono">${lbl}</span>
+        </div>`;
+      }).join("");
+
+      // History table
+      const hList = filtered.filter((o) => historyStatus === "all" || o.kitchenStatus === historyStatus);
+      $("historyBody").innerHTML = hList.length
+        ? hList.map((o) => {
+            const isPaid = String(o.paymentStatus).includes("Marked Paid");
+            const cleanPhone = digitsOnly(o.customerPhone);
+            return `<tr>
+              <td class="mono tabular" style="font-weight:800;">${escapeHtml(o.token)}</td>
+              <td class="mono tabular" style="font-size:12px;color:var(--stone);">${escapeHtml(formatTime(o.createdAt))}</td>
+              <td>${o.items.map((i) => `${i.quantity}× ${escapeHtml(i.name)}${i.variantLabel ? ` (${escapeHtml(i.variantLabel)})` : ""}`).join(", ")}</td>
+              <td style="font-size:12.5px;color:var(--chili);font-weight:700;">${escapeHtml(o.spiceLevel)}</td>
+              <td><span class="tag ${isPaid ? "paid" : o.paymentMethod === "upi" ? "pending" : ""}">${isPaid ? "PAID" : o.paymentMethod.toUpperCase()}</span></td>
+              <td><span class="tag ${o.kitchenStatus}">${o.kitchenStatus.toUpperCase()}</span></td>
+              <td>${escapeHtml(o.customerName || "—")}${cleanPhone.length === 10 ? `<div class="mono" style="font-size:11px;color:var(--coriander);">${cleanPhone}</div>` : ""}</td>
+              <td class="tabular" style="text-align:right;font-weight:800;">₹${o.totalAmount}</td>
+              <td><button class="btn" style="min-height:32px;padding:0 9px;font-size:12px;" data-act="del" data-id="${escapeHtml(o.id)}">Delete</button></td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:28px;">No matching orders found.</td></tr>`;
+    }
+
+    function renderControls() {
+      const open = shopState.isOpen;
+      $("sbDot").className = `dot ${open ? "open" : "closed"}`;
+      $("sbStateTxt").textContent = open ? "OPEN NOW" : "SHUT DOWN";
+      $("sbWaitTxt").textContent = `~${shopState.waitTimeMins}m`;
+
+      $("topShutdownBtn").textContent = open ? "■ Shut Down" : "▶ Reopen Shop";
+      $("topShutdownBtn").className = `btn ${open ? "solid-red" : "solid-green"}`;
+      $("ctrlShutdownBtn").textContent = open
+        ? "■ Shut Down Business (Show Cat Meme Screen)"
+        : "▶ Reopen Business (Start Taking Orders)";
+      $("ctrlShutdownBtn").className = `btn lg ${open ? "solid-red" : "solid-green"}`;
+
+      if (document.activeElement !== $("reopenInput")) {
+        $("reopenInput").value = shopState.reopenMessage;
+      }
+
+      $("waitBig").textContent = `~${shopState.waitTimeMins}m`;
+      $("waitSlider").value = String(shopState.waitTimeMins);
+      document.querySelectorAll(".wait-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.w) === shopState.waitTimeMins);
+      });
+
+      const soldOutCount = Object.values(shopState.soldOutIds).filter(Boolean).length;
+      $("navSoldOutBadge").textContent = String(soldOutCount);
+
+      $("stockGrid").innerHTML = MENU_CATALOG.map((item) => {
+        const isOut = Boolean(shopState.soldOutIds[item.id]);
+        return `<div class="stock-item ${isOut ? "soldout" : ""}">
+          <div>
+            <div class="stock-name"><span class="diet ${item.isVeg ? "" : "nonveg"}"></span>${escapeHtml(item.name)}</div>
+            <div class="stock-price mono tabular">${escapeHtml(item.price)}</div>
+          </div>
+          <button class="btn ${isOut ? "" : "green"}" data-stock="${escapeHtml(item.id)}" style="min-height:38px;">
+            ${isOut ? "Sold Out" : "In Stock"}
+          </button>
+        </div>`;
+      }).join("");
+    }
+
+    function exportCsv() {
+      const headers = ["Token", "Time_IST", "Items", "Spice", "Payment_Method", "Payment_Status", "Kitchen_Status", "Customer_Name", "Customer_Phone", "Total_INR"];
+      const rows = ordersCache.map((o) => [
+        o.token,
+        formatTime(o.createdAt),
+        o.items.map((i) => `${i.quantity}x ${i.name}${i.variantLabel ? ` (${i.variantLabel})` : ""}`).join(" | "),
+        o.spiceLevel,
+        o.paymentMethod,
+        o.paymentStatus,
+        o.kitchenStatus,
+        o.customerName,
+        o.customerPhone,
+        o.totalAmount,
+      ]);
+      const csv = [headers, ...rows].map((r) => r.map(safeCsvCell).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `momo-cart-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("CSV exported!");
+    }
+
+    function switchView(name) {
+      activeView = name;
+      $("viewTitle").textContent = VIEW_TITLES[name] || "HQ";
+      document.querySelectorAll("#sbNav .nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.view === name);
+      });
+      Object.keys(VIEW_TITLES).forEach((v) => {
+        $(`view-${v}`).classList.toggle("hidden", v !== name);
+      });
+    }
+
+    function updatePinDots() {
+      document.querySelectorAll("#pinDots .pin-dot").forEach((dot, i) => {
+        dot.classList.toggle("filled", i < pin.length);
+      });
+    }
+
+    function lockDashboard(errMsg = "") {
+      if (sessionToken) {
+        fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_logout`, {
+          method: "POST",
+          headers: sbHeaders,
+          body: JSON.stringify({ p_session_token: sessionToken }),
+        }).catch(() => {});
+      }
+      sessionToken = "";
+      sessionStorage.removeItem(SESSION_KEY);
+      $("hqApp").classList.add("hidden");
+      $("pinScreen").classList.remove("hidden");
+      $("pinErr").textContent = errMsg;
+    }
+
+    async function tryUnlock() {
+      const candidate = pin;
+      pin = "";
+      updatePinDots();
+      $("pinErr").textContent = "Verifying with Supabase…";
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_login`, {
+          method: "POST",
+          headers: sbHeaders,
+          body: JSON.stringify({ p_pin: candidate }),
+        });
+        const data = res.ok ? await res.json() : null;
+        if (data && data.ok && data.session_token) {
+          sessionToken = data.session_token;
+          sessionStorage.setItem(SESSION_KEY, sessionToken);
+          $("pinErr").textContent = "";
+          $("pinScreen").classList.add("hidden");
+          $("hqApp").classList.remove("hidden");
+          await syncShopStatus();
+          await syncOrders(false);
+        } else {
+          $("pinErr").textContent = (data && data.error) || "Incorrect PIN. Try again.";
+        }
+      } catch {
+        $("pinErr").textContent = "Network error — check internet.";
+      }
+    }
+
+    // PIN Keypad & Keyboard
+    document.querySelectorAll(".key[data-d]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (pin.length >= PIN_LENGTH) return;
+        pin += btn.dataset.d;
+        $("pinErr").textContent = "";
+        updatePinDots();
+        if (pin.length === PIN_LENGTH) setTimeout(() => void tryUnlock(), 80);
+      });
+    });
+    $("pinClear").addEventListener("click", () => { pin = ""; $("pinErr").textContent = ""; updatePinDots(); });
+    $("pinBack").addEventListener("click", () => { pin = pin.slice(0, -1); updatePinDots(); });
+
+    window.addEventListener("keydown", (e) => {
+      if (!$("hqApp").classList.contains("hidden")) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          $("globalSearch").focus();
+        } else if (e.key === "Escape" && document.activeElement === $("globalSearch")) {
+          $("globalSearch").value = "";
+          searchTerm = "";
+          renderAllData();
+          $("globalSearch").blur();
+        }
+        return;
+      }
+      if (e.key >= "0" && e.key <= "9" && pin.length < PIN_LENGTH) {
+        pin += e.key;
+        $("pinErr").textContent = "";
+        updatePinDots();
+        if (pin.length === PIN_LENGTH) setTimeout(() => void tryUnlock(), 80);
+      } else if (e.key === "Backspace") {
+        pin = pin.slice(0, -1);
+        updatePinDots();
+      }
+    });
+
+    // Sidebar & Global Actions
+    $("sbNav").addEventListener("click", (e) => {
+      const btn = e.target.closest(".nav-btn");
+      if (btn) switchView(btn.dataset.view);
+    });
+    $("globalSearch").addEventListener("input", (e) => {
+      searchTerm = e.target.value.trim().toLowerCase();
+      renderAllData();
+    });
+    $("soundBtn").addEventListener("click", () => {
+      soundOn = !soundOn;
+      $("soundBtn").textContent = soundOn ? "🔔 Bell On" : "🔕 Muted";
+      $("soundBtn").classList.toggle("green", soundOn);
+    });
+    $("testBellBtn").addEventListener("click", () => { playChime(); toast("Kitchen bell tested!"); });
+    $("refreshBtn").addEventListener("click", () => { void syncShopStatus(); void syncOrders(false); toast("Synced live"); });
+    $("pingBtn").addEventListener("click", () => { void syncShopStatus(); toast("Ping updated"); });
+    $("lockBtn").addEventListener("click", () => lockDashboard(""));
+
+    const toggleOpenAction = () => {
+      const nextOpen = !shopState.isOpen;
+      void patchShop({ isOpen: nextOpen }, nextOpen ? "Shop reopened!" : "Business shut down — Cat screen active");
+    };
+    $("topShutdownBtn").addEventListener("click", toggleOpenAction);
+    $("ctrlShutdownBtn").addEventListener("click", toggleOpenAction);
+
+    // Controls View Events
+    $("saveReopenBtn").addEventListener("click", () => {
+      const msg = $("reopenInput").value.trim();
+      if (msg) void patchShop({ reopenMessage: msg }, "Reopen message updated!");
+    });
+    document.querySelectorAll(".chip[data-msg]").forEach((c) => {
+      c.addEventListener("click", () => {
+        $("reopenInput").value = c.dataset.msg;
+        void patchShop({ reopenMessage: c.dataset.msg }, "Reopen message updated!");
+      });
+    });
+    document.querySelectorAll(".wait-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const w = Number(b.dataset.w);
+        $("waitSlider").value = String(w);
+        $("waitBig").textContent = `~${w}m`;
+        void patchShop({ waitTimeMins: w }, `Wait time set to ~${w} mins`);
+      });
+    });
+    $("waitSlider").addEventListener("input", (e) => {
+      $("waitBig").textContent = `~${e.target.value}m`;
+    });
+    $("saveWaitBtn").addEventListener("click", () => {
+      const w = Number($("waitSlider").value);
+      void patchShop({ waitTimeMins: w }, `Wait time set to ~${w} mins`);
+    });
+    $("stockGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-stock]");
+      if (!btn) return;
+      const id = btn.dataset.stock;
+      const nextMap = { ...shopState.soldOutIds };
+      if (nextMap[id]) delete nextMap[id];
+      else nextMap[id] = true;
+      void patchShop({ soldOutIds: nextMap }, nextMap[id] ? "Marked Sold Out" : "Back In Stock!");
+    });
+    $("allInStockBtn").addEventListener("click", () => {
+      void patchShop({ soldOutIds: {} }, "All items back In Stock!");
+    });
+
+    // Order Actions (delegated across Kanban + History)
+    document.querySelector("main.content").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const { act, id, next } = btn.dataset;
+      if (act === "status") void updateOrder(id, next, null);
+      if (act === "paid") void updateOrder(id, null, "UPI Payment Marked Paid (Verify at Cart)");
+      if (act === "del") void deleteOrder(id);
+    });
+
+    $("historyFilter").addEventListener("change", (e) => {
+      historyStatus = e.target.value;
+      renderAllData();
+    });
+    $("clearDoneBtn").addEventListener("click", () => void clearCompleted());
+    $("exportCsvBtn").addEventListener("click", exportCsv);
+
+    // Live polling every 8s (5–10s window) when visible to keep usage super light
+    setInterval(() => {
+      if (!document.hidden && sessionToken && !$("hqApp").classList.contains("hidden")) {
+        void syncShopStatus();
+        void syncOrders(true);
+      }
+    }, 8000);
+
+    // Boot
+    if (sessionToken) {
+      $("pinScreen").classList.add("hidden");
+      $("hqApp").classList.remove("hidden");
+      void syncShopStatus();
+      void syncOrders(false);
+    }
+  </script>
+</body>
+</html>
