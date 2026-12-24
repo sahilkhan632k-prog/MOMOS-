@@ -88,9 +88,7 @@ export interface CartConfig {
   priceRange: string;
   /** Opening hours note shown in header/footer */
   openingHoursText: string;
-  /** Simple 4-digit PIN for /owner panel (demo default — change before going live!) */
-  ownerPin: string;
-  /** Default live cart status (can be overridden by /owner in localStorage) */
+  /** Default live cart status (can be overridden by /owner or admin.html via Supabase) */
   defaultStatus: {
     isOpen: boolean;
     waitTimeMins: number;

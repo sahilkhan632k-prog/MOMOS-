@@ -205,8 +205,10 @@
     <div class="pin-card">
       <div class="stamp">M</div>
       <h1 class="pin-title">Live Orders Admin</h1>
-      <p class="pin-sub">Enter your 4-digit PIN (default: 1234)</p>
+      <p class="pin-sub">Enter your 6-digit Owner PIN</p>
       <div class="pin-dots" id="pinDots">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
         <span class="pin-dot"></span>
         <span class="pin-dot"></span>
         <span class="pin-dot"></span>
@@ -296,7 +298,8 @@
     // Connected to Supabase project: momo-cart-v1 (public publishable key ONLY)
     const SUPABASE_URL = "https://ombltbiarklojqxaoyjb.supabase.co";
     const SUPABASE_KEY = "sb_publishable_wAnyok0-Vomddrq_MJLkoA_DfFJg_aO";
-    const UNLOCK_KEY = "momocart_v1_standalone_admin_pin";
+    const SESSION_KEY = "momocart_v1_standalone_session_token";
+    const PIN_LENGTH = 6;
 
     const sbHeaders = {
       apikey: SUPABASE_KEY,
@@ -304,7 +307,7 @@
       "Content-Type": "application/json",
     };
 
-    let activePin = sessionStorage.getItem(UNLOCK_KEY) || "";
+    let sessionToken = sessionStorage.getItem(SESSION_KEY) || "";
     let pin = "";
     let filter = "all";
     let soundOn = true;
@@ -318,6 +321,10 @@
       return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       })[ch]);
+    }
+
+    function digitsOnly(str) {
+      return String(str ?? "").replace(/\D/g, "").slice(0, 10);
     }
 
     function playChime() {
@@ -392,17 +399,17 @@
     }
 
     async function syncOrders(playAlert) {
-      if (!activePin) return;
+      if (!sessionToken) return;
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_orders`, {
           method: "POST",
           headers: sbHeaders,
-          body: JSON.stringify({ p_pin: activePin }),
+          body: JSON.stringify({ p_session_token: sessionToken }),
           cache: "no-store",
         });
         if (!res.ok) {
-          if (res.status === 401) {
-            lockDashboard("PIN rejected — please sign in again.");
+          if (res.status === 401 || res.status === 403) {
+            lockDashboard("Session expired — please sign in again.");
           }
           return;
         }
@@ -418,7 +425,7 @@
     }
 
     async function toggleShutdown() {
-      if (!activePin) return;
+      if (!sessionToken) return;
       const nextOpen = !shopIsOpen;
       shopIsOpen = nextOpen;
       paintShutdownBtn();
@@ -427,14 +434,18 @@
           method: "POST",
           headers: sbHeaders,
           body: JSON.stringify({
-            p_pin: activePin,
+            p_session_token: sessionToken,
             p_is_open: nextOpen,
           }),
         });
         if (!res.ok) {
           shopIsOpen = !nextOpen;
           paintShutdownBtn();
-          alert("Could not update shop status. Check internet or PIN.");
+          if (res.status === 401 || res.status === 403) {
+            lockDashboard("Session expired — please sign in again.");
+          } else {
+            alert("Could not update shop status. Check internet.");
+          }
         }
       } catch {
         shopIsOpen = !nextOpen;
@@ -448,7 +459,7 @@
       await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_update_order`, {
         method: "POST",
         headers: sbHeaders,
-        body: JSON.stringify({ p_pin: activePin, p_order_id: id, p_kitchen_status: nextStatus }),
+        body: JSON.stringify({ p_session_token: sessionToken, p_order_id: id, p_kitchen_status: nextStatus }),
       });
     }
 
@@ -459,7 +470,7 @@
       await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_update_order`, {
         method: "POST",
         headers: sbHeaders,
-        body: JSON.stringify({ p_pin: activePin, p_order_id: id, p_payment_status: paidText }),
+        body: JSON.stringify({ p_session_token: sessionToken, p_order_id: id, p_payment_status: paidText }),
       });
     }
 
@@ -470,7 +481,7 @@
       await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_delete_order`, {
         method: "POST",
         headers: sbHeaders,
-        body: JSON.stringify({ p_pin: activePin, p_order_id: id }),
+        body: JSON.stringify({ p_session_token: sessionToken, p_order_id: id }),
       });
     }
 
@@ -481,7 +492,7 @@
       await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_clear_completed`, {
         method: "POST",
         headers: sbHeaders,
-        body: JSON.stringify({ p_pin: activePin }),
+        body: JSON.stringify({ p_session_token: sessionToken }),
       });
     }
 
@@ -538,10 +549,11 @@
             <span class="tabular">₹${(Number(it.price) || 0) * (Number(it.quantity) || 0)}</span>
           </li>`).join("");
 
-        const custHtml = (o.customerName || o.customerPhone) ? `
+        const cleanPhone = digitsOnly(o.customerPhone);
+        const custHtml = (o.customerName || cleanPhone) ? `
           <div class="customer">
             <strong>${escapeHtml(o.customerName || "Guest")}</strong>
-            ${o.customerPhone ? `<a href="tel:+91${escapeHtml(o.customerPhone)}" class="mono">📞 ${escapeHtml(o.customerPhone)}</a>` : ""}
+            ${cleanPhone.length === 10 ? `<a href="tel:+91${cleanPhone}" class="mono">📞 ${cleanPhone}</a>` : ""}
           </div>` : "";
 
         const actionBtn =
@@ -589,8 +601,15 @@
     }
 
     function lockDashboard(errMsg = "") {
-      activePin = "";
-      sessionStorage.removeItem(UNLOCK_KEY);
+      if (sessionToken) {
+        fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_logout`, {
+          method: "POST",
+          headers: sbHeaders,
+          body: JSON.stringify({ p_session_token: sessionToken }),
+        }).catch(() => {});
+      }
+      sessionToken = "";
+      sessionStorage.removeItem(SESSION_KEY);
       $("adminApp").classList.add("hidden");
       $("pinScreen").classList.remove("hidden");
       $("pinErr").textContent = errMsg;
@@ -602,22 +621,22 @@
       updatePinDots();
       $("pinErr").textContent = "Checking PIN…";
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_verify_pin`, {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_login`, {
           method: "POST",
           headers: sbHeaders,
           body: JSON.stringify({ p_pin: candidate }),
         });
-        const ok = res.ok && (await res.json()) === true;
-        if (ok) {
-          activePin = candidate;
-          sessionStorage.setItem(UNLOCK_KEY, candidate);
+        const data = res.ok ? await res.json() : null;
+        if (data && data.ok && data.session_token) {
+          sessionToken = data.session_token;
+          sessionStorage.setItem(SESSION_KEY, sessionToken);
           $("pinErr").textContent = "";
           $("pinScreen").classList.add("hidden");
           $("adminApp").classList.remove("hidden");
           await syncShopStatus();
           await syncOrders(false);
         } else {
-          $("pinErr").textContent = "Incorrect PIN. Try again.";
+          $("pinErr").textContent = (data && data.error) || "Incorrect PIN. Try again.";
         }
       } catch {
         $("pinErr").textContent = "Network error — check internet connection.";
@@ -626,11 +645,11 @@
 
     document.querySelectorAll(".key[data-d]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (pin.length >= 4) return;
+        if (pin.length >= PIN_LENGTH) return;
         pin += btn.dataset.d;
         $("pinErr").textContent = "";
         updatePinDots();
-        if (pin.length === 4) setTimeout(() => void tryUnlock(), 80);
+        if (pin.length === PIN_LENGTH) setTimeout(() => void tryUnlock(), 80);
       });
     });
     $("pinClear").addEventListener("click", () => { pin = ""; $("pinErr").textContent = ""; updatePinDots(); });
@@ -638,11 +657,11 @@
 
     window.addEventListener("keydown", (e) => {
       if (!$("adminApp").classList.contains("hidden")) return;
-      if (e.key >= "0" && e.key <= "9" && pin.length < 4) {
+      if (e.key >= "0" && e.key <= "9" && pin.length < PIN_LENGTH) {
         pin += e.key;
         $("pinErr").textContent = "";
         updatePinDots();
-        if (pin.length === 4) setTimeout(() => void tryUnlock(), 80);
+        if (pin.length === PIN_LENGTH) setTimeout(() => void tryUnlock(), 80);
       } else if (e.key === "Backspace") {
         pin = pin.slice(0, -1);
         updatePinDots();
@@ -678,14 +697,14 @@
 
     // Live poll every 4 seconds when visible
     setInterval(() => {
-      if (!document.hidden && activePin && !$("adminApp").classList.contains("hidden")) {
+      if (!document.hidden && sessionToken && !$("adminApp").classList.contains("hidden")) {
         void syncShopStatus();
         void syncOrders(true);
       }
     }, 4000);
 
     // Boot
-    if (activePin) {
+    if (sessionToken) {
       $("pinScreen").classList.add("hidden");
       $("adminApp").classList.remove("hidden");
       void syncShopStatus();

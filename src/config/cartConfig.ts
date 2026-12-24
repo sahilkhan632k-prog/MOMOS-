@@ -10,8 +10,8 @@ import type { CartConfig } from "@/types/momo";
  *    3. `ownerWhatsApp`              -> Digits only with 91 prefix (no +/spaces)
  *    4. `upiId`                      -> Your real UPI ID (e.g., yourname@okicici)
  *    5. `delhiLandmark` & `googleMapsUrl` -> Your exact cart location & Maps pin
- *    6. `ownerPin`                   -> Change the default 4-digit /owner PIN
- *    7. `siteUrl`                    -> Your live Vercel domain for SEO/sharing
+ *    6. `siteUrl`                    -> Your live Vercel domain for SEO/sharing
+ *  (Owner PIN is stored hashed inside Supabase — never inside this file!)
  * ============================================================================
  */
 export const cartConfig: CartConfig = {
@@ -51,10 +51,7 @@ export const cartConfig: CartConfig = {
   priceRange: "₹",
   openingHoursText: "Open daily • 4:00 PM – 11:00 PM",
 
-  // 👇 7. Simple 4-digit PIN for /owner panel (DEMO default — change before live use!)
-  ownerPin: "1234",
-
-  // Default cart status on first load (can be overridden live via /owner)
+  // Default cart status on first load (synced live with Supabase)
   defaultStatus: {
     isOpen: true,
     waitTimeMins: 6,

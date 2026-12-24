@@ -17,12 +17,14 @@ import { BrandMark } from "@/components/BrandMark";
 import { DietaryBadge } from "@/components/DietaryBadge";
 import { useCartStore } from "@/hooks/useCartStore";
 import {
-  loadOwnerPinSession,
+  loadOwnerSessionToken,
   loadOwnerUnlocked,
-  saveOwnerPinSession,
+  saveOwnerSessionToken,
   saveOwnerUnlocked,
 } from "@/lib/storage";
-import { verifyOwnerPinRemote } from "@/lib/supabaseRest";
+import { ownerLoginRemote, ownerLogoutRemote } from "@/lib/supabaseRest";
+
+const PIN_LENGTH = 6;
 
 const WAIT_PRESETS = [5, 10, 15, 20] as const;
 const REOPEN_PRESETS = [
@@ -48,7 +50,7 @@ export function OwnerPanelClient() {
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setUnlocked(loadOwnerUnlocked() && Boolean(loadOwnerPinSession()));
+    setUnlocked(loadOwnerUnlocked() && Boolean(loadOwnerSessionToken()));
   }, []);
 
   const flashSaved = (message: string) => {
@@ -59,25 +61,25 @@ export function OwnerPanelClient() {
   };
 
   const submitPin = async (candidate: string) => {
-    const ok = await verifyOwnerPinRemote(candidate);
-    if (ok) {
-      saveOwnerPinSession(candidate);
+    const res = await ownerLoginRemote(candidate);
+    if (res.ok && res.sessionToken) {
+      saveOwnerSessionToken(res.sessionToken);
       saveOwnerUnlocked(true);
       setUnlocked(true);
       setError("");
       setPin("");
     } else {
-      setError("Incorrect PIN. Try again.");
+      setError(res.error || "Incorrect PIN. Try again.");
       setPin("");
     }
   };
 
   const handleDigit = (digit: string) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= PIN_LENGTH) return;
     const next = pin + digit;
     setPin(next);
     setError("");
-    if (next.length === 4) {
+    if (next.length === PIN_LENGTH) {
       window.setTimeout(() => {
         void submitPin(next);
       }, 100);
@@ -95,20 +97,20 @@ export function OwnerPanelClient() {
       if (e.key >= "0" && e.key <= "9") {
         e.preventDefault();
         setPin((prev) => {
-          if (prev.length >= 4) return prev;
+          if (prev.length >= PIN_LENGTH) return prev;
           const next = prev + e.key;
           setError("");
-          if (next.length === 4) {
+          if (next.length === PIN_LENGTH) {
             window.setTimeout(() => {
-              void verifyOwnerPinRemote(next).then((ok) => {
-                if (ok) {
-                  saveOwnerPinSession(next);
+              void ownerLoginRemote(next).then((res) => {
+                if (res.ok && res.sessionToken) {
+                  saveOwnerSessionToken(res.sessionToken);
                   saveOwnerUnlocked(true);
                   setUnlocked(true);
                   setError("");
                   setPin("");
                 } else {
-                  setError("Incorrect PIN. Try again.");
+                  setError(res.error || "Incorrect PIN. Try again.");
                   setPin("");
                 }
               });
@@ -129,6 +131,8 @@ export function OwnerPanelClient() {
   }, [unlocked]);
 
   const handleLock = () => {
+    const token = loadOwnerSessionToken();
+    if (token) void ownerLogoutRemote(token);
     setUnlocked(false);
     saveOwnerUnlocked(false);
     setPin("");
@@ -165,15 +169,15 @@ export function OwnerPanelClient() {
               Owner Panel
             </h1>
             <p className="mt-1 text-center text-[13px] text-[#6B6258]">
-              Enter your 4-digit PIN for {cartConfig.brandName}
+              Enter your 6-digit PIN for {cartConfig.brandName}
             </p>
 
             {/* PIN Dots */}
             <div
-              className="mt-6 flex items-center justify-center gap-3.5"
-              aria-label={`PIN entered: ${pin.length} of 4 digits`}
+              className="mt-6 flex items-center justify-center gap-3"
+              aria-label={`PIN entered: ${pin.length} of ${PIN_LENGTH} digits`}
             >
-              {[0, 1, 2, 3].map((idx) => (
+              {Array.from({ length: PIN_LENGTH }).map((_, idx) => (
                 <span
                   key={idx}
                   className={`h-3.5 w-3.5 rounded-full border-2 transition-all ${

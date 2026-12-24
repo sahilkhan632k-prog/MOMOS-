@@ -1,9 +1,10 @@
 import type { OrderKitchenStatus, OrderRecord, OwnerOverrides } from "@/types/momo";
 
 /**
- * Ultra-lightweight, zero-dependency Supabase REST & RPC client (~1.5 KB).
- * Keeps `/` First Load JS tiny so scanning the QR still paints in under 1 second.
- * Uses ONLY the public publishable key (never a service_role/secret key).
+ * Ultra-lightweight, zero-dependency Supabase REST & RPC client (~2 KB).
+ * Keeps `/` First Load JS tiny so scanning the QR paints in under 1 second.
+ * Uses ONLY the public publishable key; all sensitive writes require either
+ * server-side price validation (`place_momo_order`) or a revocable owner session token.
  */
 export const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL ??
@@ -46,6 +47,13 @@ export interface DbOrderRow {
   wait_time_mins: number;
   delhi_landmark: string;
   created_at: string;
+}
+
+export interface OwnerLoginResult {
+  ok: boolean;
+  sessionToken?: string;
+  locked?: boolean;
+  error?: string;
 }
 
 function mapStatusRow(row: DbShopStatusRow): OwnerOverrides {
@@ -98,22 +106,50 @@ export async function fetchRemoteShopStatus(): Promise<OwnerOverrides | null> {
   }
 }
 
-export async function verifyOwnerPinRemote(pin: string): Promise<boolean> {
+export async function ownerLoginRemote(pin: string): Promise<OwnerLoginResult> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_verify_pin`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_login`, {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify({ p_pin: pin }),
     });
-    if (!res.ok) return false;
-    return (await res.json()) === true;
+    if (!res.ok) {
+      return { ok: false, error: "Could not verify PIN right now." };
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      session_token?: string;
+      locked?: boolean;
+      error?: string;
+    };
+    if (data?.ok && data.session_token) {
+      return { ok: true, sessionToken: data.session_token };
+    }
+    return {
+      ok: false,
+      locked: Boolean(data?.locked),
+      error: data?.error || "Incorrect PIN. Try again.",
+    };
   } catch {
-    return false;
+    return { ok: false, error: "Network error. Please check internet." };
+  }
+}
+
+export async function ownerLogoutRemote(sessionToken: string): Promise<void> {
+  if (!sessionToken) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/rpc/owner_logout`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ p_session_token: sessionToken }),
+    });
+  } catch {
+    // Ignore logout network failures
   }
 }
 
 export async function updateRemoteShopStatus(
-  pin: string,
+  sessionToken: string,
   patch: {
     isOpen?: boolean;
     waitTimeMins?: number;
@@ -128,7 +164,7 @@ export async function updateRemoteShopStatus(
         method: "POST",
         headers: getHeaders(),
         body: JSON.stringify({
-          p_pin: pin,
+          p_session_token: sessionToken,
           p_is_open: patch.isOpen ?? null,
           p_wait_time_mins: patch.waitTimeMins ?? null,
           p_reopen_message: patch.reopenMessage ?? null,
@@ -144,50 +180,84 @@ export async function updateRemoteShopStatus(
   }
 }
 
-export async function submitRemoteOrder(order: OrderRecord): Promise<boolean> {
+/**
+ * Places an order via hardened server-side `place_momo_order` RPC.
+ * Server recomputes prices, checks open/sold-out state, forces unpaid status,
+ * enforces rate limit, and returns the unique atomic daily token (`T-104`, ...).
+ */
+export async function submitRemoteOrder(
+  order: OrderRecord
+): Promise<{ order?: OrderRecord; error?: string }> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/place_momo_order`, {
       method: "POST",
-      headers: getHeaders({ Prefer: "return=minimal" }),
+      headers: getHeaders(),
       body: JSON.stringify({
-        token: order.token,
-        items: order.items,
-        total_items: order.totalItems,
-        total_amount: order.totalAmount,
-        spice_level: order.spiceLevel,
-        customer_name: order.customerName ?? null,
-        customer_phone: order.customerPhone ?? null,
-        payment_method: order.paymentMethod,
-        payment_status: order.paymentStatus,
-        kitchen_status: "new",
-        wait_time_mins: order.waitTimeMins,
-        delhi_landmark: order.delhiLandmark,
+        p_items: order.items.map((item) => ({
+          itemId: item.itemId,
+          variantId: item.variantId ?? "",
+          quantity: item.quantity,
+        })),
+        p_spice_level: order.spiceLevel,
+        p_payment_method: order.paymentMethod,
+        p_customer_name: order.customerName ?? null,
+        p_customer_phone: order.customerPhone ?? null,
+        p_delhi_landmark: order.delhiLandmark,
       }),
     });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
+      return { error: errBody?.message || "Order could not be placed right now." };
+    }
+    const row = (await res.json()) as DbOrderRow;
+    return row ? { order: mapOrderRow(row) } : { error: "Unexpected response." };
+  } catch {
+    return { error: "Network error — saved locally." };
+  }
+}
+
+export async function markRemoteUpiPaid(
+  orderId: string,
+  token: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/rpc/customer_mark_upi_paid`,
+      {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ p_order_id: orderId, p_token: token }),
+      }
+    );
     return res.ok;
   } catch {
     return false;
   }
 }
 
-export async function fetchRemoteOrders(pin: string): Promise<OrderRecord[] | null> {
+export async function fetchRemoteOrders(
+  sessionToken: string
+): Promise<{ orders: OrderRecord[]; unauthorized?: boolean } | null> {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_orders`, {
       method: "POST",
       headers: getHeaders(),
-      body: JSON.stringify({ p_pin: pin }),
+      body: JSON.stringify({ p_session_token: sessionToken }),
       cache: "no-store",
     });
+    if (res.status === 401 || res.status === 403) {
+      return { orders: [], unauthorized: true };
+    }
     if (!res.ok) return null;
     const rows = (await res.json()) as DbOrderRow[];
-    return Array.isArray(rows) ? rows.map(mapOrderRow) : [];
+    return { orders: Array.isArray(rows) ? rows.map(mapOrderRow) : [] };
   } catch {
     return null;
   }
 }
 
 export async function updateRemoteOrder(
-  pin: string,
+  sessionToken: string,
   orderId: string,
   patch: {
     kitchenStatus?: OrderKitchenStatus;
@@ -199,7 +269,7 @@ export async function updateRemoteOrder(
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify({
-        p_pin: pin,
+        p_session_token: sessionToken,
         p_order_id: orderId,
         p_kitchen_status: patch.kitchenStatus ?? null,
         p_payment_status: patch.paymentStatus ?? null,
@@ -214,14 +284,14 @@ export async function updateRemoteOrder(
 }
 
 export async function deleteRemoteOrder(
-  pin: string,
+  sessionToken: string,
   orderId: string
 ): Promise<boolean> {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_delete_order`, {
       method: "POST",
       headers: getHeaders(),
-      body: JSON.stringify({ p_pin: pin, p_order_id: orderId }),
+      body: JSON.stringify({ p_session_token: sessionToken, p_order_id: orderId }),
     });
     return res.ok;
   } catch {
@@ -229,14 +299,16 @@ export async function deleteRemoteOrder(
   }
 }
 
-export async function clearRemoteCompletedOrders(pin: string): Promise<boolean> {
+export async function clearRemoteCompletedOrders(
+  sessionToken: string
+): Promise<boolean> {
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/rpc/admin_clear_completed`,
       {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify({ p_pin: pin }),
+        body: JSON.stringify({ p_session_token: sessionToken }),
       }
     );
     return res.ok;

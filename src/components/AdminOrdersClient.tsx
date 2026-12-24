@@ -25,11 +25,11 @@ import {
   STORE_SYNC_EVENT,
   STORAGE_KEYS,
   loadOrderLog,
-  loadOwnerPinSession,
+  loadOwnerSessionToken,
   loadOwnerUnlocked,
   removeOrderFromLog,
   saveOrderLog,
-  saveOwnerPinSession,
+  saveOwnerSessionToken,
   saveOwnerUnlocked,
   updateOrderInLog,
 } from "@/lib/storage";
@@ -37,9 +37,12 @@ import {
   clearRemoteCompletedOrders,
   deleteRemoteOrder,
   fetchRemoteOrders,
+  ownerLoginRemote,
+  ownerLogoutRemote,
   updateRemoteOrder,
-  verifyOwnerPinRemote,
 } from "@/lib/supabaseRest";
+
+const PIN_LENGTH = 6;
 import type { OrderKitchenStatus, OrderRecord } from "@/types/momo";
 
 type StatusFilter = "all" | OrderKitchenStatus;
@@ -112,10 +115,17 @@ export function AdminOrdersClient() {
 
   const syncOrders = useCallback(
     async (playAlertOnNew: boolean) => {
-      const pinSession = loadOwnerPinSession();
-      const next = pinSession
-        ? ((await fetchRemoteOrders(pinSession)) ?? loadOrderLog())
-        : loadOrderLog();
+      const sessionToken = loadOwnerSessionToken();
+      if (!sessionToken) return;
+      const res = await fetchRemoteOrders(sessionToken);
+      if (!res) return;
+      if (res.unauthorized) {
+        saveOwnerUnlocked(false);
+        setUnlocked(false);
+        setError("Session expired — please sign in again.");
+        return;
+      }
+      const next = res.orders;
       if (
         playAlertOnNew &&
         soundEnabled &&
@@ -131,8 +141,13 @@ export function AdminOrdersClient() {
   );
 
   useEffect(() => {
-    setUnlocked(loadOwnerUnlocked() && Boolean(loadOwnerPinSession()));
-    void syncOrders(false);
+    const hasSession = loadOwnerUnlocked() && Boolean(loadOwnerSessionToken());
+    setUnlocked(hasSession);
+    if (hasSession) {
+      void syncOrders(false);
+    } else {
+      setOrders(loadOrderLog());
+    }
     setHydrated(true);
 
     const handleStorage = (event: StorageEvent) => {
@@ -146,7 +161,7 @@ export function AdminOrdersClient() {
     };
 
     const intervalId = window.setInterval(() => {
-      if (!document.hidden && loadOwnerPinSession()) {
+      if (!document.hidden && loadOwnerSessionToken()) {
         void syncOrders(true);
       }
     }, 4000);
@@ -161,26 +176,26 @@ export function AdminOrdersClient() {
   }, [syncOrders]);
 
   const submitPin = async (candidate: string) => {
-    const ok = await verifyOwnerPinRemote(candidate);
-    if (ok) {
-      saveOwnerPinSession(candidate);
+    const res = await ownerLoginRemote(candidate);
+    if (res.ok && res.sessionToken) {
+      saveOwnerSessionToken(res.sessionToken);
       saveOwnerUnlocked(true);
       setUnlocked(true);
       setError("");
       setPin("");
       void syncOrders(false);
     } else {
-      setError("Incorrect PIN. Try again.");
+      setError(res.error || "Incorrect PIN. Try again.");
       setPin("");
     }
   };
 
   const handleDigit = (digit: string) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= PIN_LENGTH) return;
     const next = pin + digit;
     setPin(next);
     setError("");
-    if (next.length === 4) {
+    if (next.length === PIN_LENGTH) {
       window.setTimeout(() => {
         void submitPin(next);
       }, 100);
@@ -193,21 +208,21 @@ export function AdminOrdersClient() {
       if (e.key >= "0" && e.key <= "9") {
         e.preventDefault();
         setPin((prev) => {
-          if (prev.length >= 4) return prev;
+          if (prev.length >= PIN_LENGTH) return prev;
           const next = prev + e.key;
           setError("");
-          if (next.length === 4) {
+          if (next.length === PIN_LENGTH) {
             window.setTimeout(() => {
-              void verifyOwnerPinRemote(next).then((ok) => {
-                if (ok) {
-                  saveOwnerPinSession(next);
+              void ownerLoginRemote(next).then((res) => {
+                if (res.ok && res.sessionToken) {
+                  saveOwnerSessionToken(res.sessionToken);
                   saveOwnerUnlocked(true);
                   setUnlocked(true);
                   setError("");
                   setPin("");
                   void syncOrders(false);
                 } else {
-                  setError("Incorrect PIN. Try again.");
+                  setError(res.error || "Incorrect PIN. Try again.");
                   setPin("");
                 }
               });
@@ -231,14 +246,14 @@ export function AdminOrdersClient() {
     order: OrderRecord,
     nextStatus: OrderKitchenStatus
   ) => {
-    const pinSession = loadOwnerPinSession();
-    if (order.dbId && pinSession) {
+    const sessionToken = loadOwnerSessionToken();
+    if (order.dbId && sessionToken) {
       setOrders((prev) =>
         prev.map((o) =>
           o.dbId === order.dbId ? { ...o, kitchenStatus: nextStatus } : o
         )
       );
-      void updateRemoteOrder(pinSession, order.dbId, {
+      void updateRemoteOrder(sessionToken, order.dbId, {
         kitchenStatus: nextStatus,
       });
     } else {
@@ -252,14 +267,14 @@ export function AdminOrdersClient() {
 
   const handleMarkPaid = (order: OrderRecord) => {
     const status = "UPI Payment Marked Paid (Verify at Cart)" as const;
-    const pinSession = loadOwnerPinSession();
-    if (order.dbId && pinSession) {
+    const sessionToken = loadOwnerSessionToken();
+    if (order.dbId && sessionToken) {
       setOrders((prev) =>
         prev.map((o) =>
           o.dbId === order.dbId ? { ...o, paymentStatus: status } : o
         )
       );
-      void updateRemoteOrder(pinSession, order.dbId, { paymentStatus: status });
+      void updateRemoteOrder(sessionToken, order.dbId, { paymentStatus: status });
     } else {
       const updated = updateOrderInLog(order.token, order.createdAt, {
         paymentStatus: status,
@@ -270,14 +285,14 @@ export function AdminOrdersClient() {
   };
 
   const handleDeleteOrder = (order: OrderRecord) => {
-    const pinSession = loadOwnerPinSession();
-    if (order.dbId && pinSession) {
+    const sessionToken = loadOwnerSessionToken();
+    if (order.dbId && sessionToken) {
       setOrders((prev) => {
         const next = prev.filter((o) => o.dbId !== order.dbId);
         prevCountRef.current = next.length;
         return next;
       });
-      void deleteRemoteOrder(pinSession, order.dbId);
+      void deleteRemoteOrder(sessionToken, order.dbId);
     } else {
       const updated = removeOrderFromLog(order.token, order.createdAt);
       prevCountRef.current = updated.length;
@@ -286,7 +301,7 @@ export function AdminOrdersClient() {
   };
 
   const handleClearCompleted = () => {
-    const pinSession = loadOwnerPinSession();
+    const sessionToken = loadOwnerSessionToken();
     const remaining = orders.filter(
       (entry) => (entry.kitchenStatus ?? "new") !== "completed"
     );
@@ -294,8 +309,8 @@ export function AdminOrdersClient() {
     prevCountRef.current = remaining.length;
     setOrders(remaining);
     setConfirmClearAll(false);
-    if (pinSession) {
-      void clearRemoteCompletedOrders(pinSession);
+    if (sessionToken) {
+      void clearRemoteCompletedOrders(sessionToken);
     }
   };
 
@@ -351,11 +366,11 @@ export function AdminOrdersClient() {
               Live Orders Admin
             </h1>
             <p className="mt-1 text-center text-[14px] text-[#4F473F]">
-              Enter your 4-digit PIN to view orders
+              Enter your 6-digit PIN to view orders
             </p>
 
-            <div className="mt-6 flex items-center justify-center gap-3.5">
-              {[0, 1, 2, 3].map((idx) => (
+            <div className="mt-6 flex items-center justify-center gap-3">
+              {Array.from({ length: PIN_LENGTH }).map((_, idx) => (
                 <span
                   key={idx}
                   className={`h-3.5 w-3.5 rounded-full border-2 transition-all ${
@@ -470,6 +485,8 @@ export function AdminOrdersClient() {
             <button
               type="button"
               onClick={() => {
+                const token = loadOwnerSessionToken();
+                if (token) void ownerLogoutRemote(token);
                 setUnlocked(false);
                 saveOwnerUnlocked(false);
                 setPin("");

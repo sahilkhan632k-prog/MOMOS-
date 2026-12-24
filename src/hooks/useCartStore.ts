@@ -13,7 +13,7 @@ import {
   loadActiveOrder,
   loadCart,
   loadOwnerOverrides,
-  loadOwnerPinSession,
+  loadOwnerSessionToken,
   nextOrderToken,
   resetOwnerOverrides,
   saveActiveOrder,
@@ -23,6 +23,7 @@ import {
 } from "@/lib/storage";
 import {
   fetchRemoteShopStatus,
+  markRemoteUpiPaid,
   submitRemoteOrder,
   updateRemoteShopStatus,
 } from "@/lib/supabaseRest";
@@ -244,11 +245,18 @@ export function useCartStore() {
 
       saveActiveOrder(order);
       appendOrderToLog(order);
-      // Fire-and-forget push to Supabase so admin.html / /admin receives the order live across phones
-      void submitRemoteOrder(order);
       setActiveOrder(order);
       setCart([]);
       clearStoredCart();
+
+      // Authoritative server-side order creation: assigns unique daily token + verifies prices!
+      void submitRemoteOrder(order).then((res) => {
+        if (res.order) {
+          saveActiveOrder(res.order);
+          appendOrderToLog(res.order);
+          setActiveOrder(res.order);
+        }
+      });
       return order;
     },
     [cart, ownerOverrides.soldOutIds, ownerOverrides.waitTimeMins]
@@ -265,6 +273,9 @@ export function useCartStore() {
     saveActiveOrder(updated);
     updateOrderInLog(prev.token, prev.createdAt, { paymentStatus: status });
     setActiveOrder(updated);
+    if (prev.dbId) {
+      void markRemoteUpiPaid(prev.dbId, prev.token);
+    }
   }, []);
 
   const dismissActiveOrder = useCallback(() => {
@@ -288,9 +299,9 @@ export function useCartStore() {
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
 
-    const pin = loadOwnerPinSession();
-    if (pin) {
-      void updateRemoteShopStatus(pin, {
+    const sessionToken = loadOwnerSessionToken();
+    if (sessionToken) {
+      void updateRemoteShopStatus(sessionToken, {
         isOpen,
         reopenMessage: reopenMessage !== undefined ? trimmedMsg : undefined,
       });
@@ -308,9 +319,9 @@ export function useCartStore() {
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
 
-    const pin = loadOwnerPinSession();
-    if (pin && trimmed) {
-      void updateRemoteShopStatus(pin, { reopenMessage: trimmed });
+    const sessionToken = loadOwnerSessionToken();
+    if (sessionToken && trimmed) {
+      void updateRemoteShopStatus(sessionToken, { reopenMessage: trimmed });
     }
   }, []);
 
@@ -324,9 +335,9 @@ export function useCartStore() {
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
 
-    const pin = loadOwnerPinSession();
-    if (pin) {
-      void updateRemoteShopStatus(pin, { waitTimeMins: clamped });
+    const sessionToken = loadOwnerSessionToken();
+    if (sessionToken) {
+      void updateRemoteShopStatus(sessionToken, { waitTimeMins: clamped });
     }
   }, []);
 
@@ -346,9 +357,9 @@ export function useCartStore() {
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
 
-    const pin = loadOwnerPinSession();
-    if (pin) {
-      void updateRemoteShopStatus(pin, { soldOutIds: nextSoldOut });
+    const sessionToken = loadOwnerSessionToken();
+    if (sessionToken) {
+      void updateRemoteShopStatus(sessionToken, { soldOutIds: nextSoldOut });
     }
   }, []);
 
@@ -356,9 +367,9 @@ export function useCartStore() {
     const defaults = resetOwnerOverrides();
     setOwnerOverrides(defaults);
 
-    const pin = loadOwnerPinSession();
-    if (pin) {
-      void updateRemoteShopStatus(pin, {
+    const sessionToken = loadOwnerSessionToken();
+    if (sessionToken) {
+      void updateRemoteShopStatus(sessionToken, {
         isOpen: defaults.isOpen,
         waitTimeMins: defaults.waitTimeMins,
         reopenMessage: defaults.reopenMessage,

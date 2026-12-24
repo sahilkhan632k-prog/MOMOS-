@@ -9,7 +9,7 @@ export const STORAGE_KEYS = {
   ownerOverrides: "momocart_v1_owner_overrides",
   tokenSeq: "momocart_v1_token_seq",
   ownerUnlocked: "momocart_v1_owner_unlocked",
-  ownerPinSession: "momocart_v1_owner_pin_session",
+  ownerSessionToken: "momocart_v1_owner_session_token",
 } as const;
 
 export const STORE_SYNC_EVENT = "momocart-v1-sync";
@@ -235,26 +235,26 @@ export function saveOwnerUnlocked(unlocked: boolean): void {
       window.sessionStorage.setItem(STORAGE_KEYS.ownerUnlocked, "1");
     } else {
       window.sessionStorage.removeItem(STORAGE_KEYS.ownerUnlocked);
-      window.sessionStorage.removeItem(STORAGE_KEYS.ownerPinSession);
+      window.sessionStorage.removeItem(STORAGE_KEYS.ownerSessionToken);
     }
   } catch {
     // Ignore sessionStorage errors
   }
 }
 
-export function saveOwnerPinSession(pin: string): void {
+export function saveOwnerSessionToken(token: string): void {
   if (!isBrowser()) return;
   try {
-    window.sessionStorage.setItem(STORAGE_KEYS.ownerPinSession, pin);
+    window.sessionStorage.setItem(STORAGE_KEYS.ownerSessionToken, token);
   } catch {
     // Ignore sessionStorage errors
   }
 }
 
-export function loadOwnerPinSession(): string {
+export function loadOwnerSessionToken(): string {
   if (!isBrowser()) return "";
   try {
-    return window.sessionStorage.getItem(STORAGE_KEYS.ownerPinSession) ?? "";
+    return window.sessionStorage.getItem(STORAGE_KEYS.ownerSessionToken) ?? "";
   } catch {
     return "";
   }
