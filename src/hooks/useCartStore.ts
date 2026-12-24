@@ -6,18 +6,26 @@ import { getCartTotals, makeCartKey } from "@/lib/order";
 import {
   STORE_SYNC_EVENT,
   STORAGE_KEYS,
+  appendOrderToLog,
   clearActiveOrder,
   clearStoredCart,
   getDefaultOwnerOverrides,
   loadActiveOrder,
   loadCart,
   loadOwnerOverrides,
+  loadOwnerPinSession,
   nextOrderToken,
   resetOwnerOverrides,
   saveActiveOrder,
   saveCart,
   saveOwnerOverrides,
+  updateOrderInLog,
 } from "@/lib/storage";
+import {
+  fetchRemoteShopStatus,
+  submitRemoteOrder,
+  updateRemoteShopStatus,
+} from "@/lib/supabaseRest";
 import { sanitizeCustomerName } from "@/lib/validation";
 import type {
   CartLineItem,
@@ -67,7 +75,25 @@ export function useCartStore() {
 
     window.addEventListener("storage", handleStorage);
     window.addEventListener(STORE_SYNC_EVENT, handleCustomSync);
+
+    // Non-blocking background sync with Supabase so the static page still opens in <1s
+    let cancelled = false;
+    const syncRemoteStatus = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const remote = await fetchRemoteShopStatus();
+      if (!remote || cancelled) return;
+      saveOwnerOverrides(remote);
+      setOwnerOverrides(remote);
+    };
+
+    void syncRemoteStatus();
+    const intervalId = window.setInterval(() => {
+      void syncRemoteStatus();
+    }, 5000);
+
     return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener(STORE_SYNC_EVENT, handleCustomSync);
     };
@@ -210,12 +236,16 @@ export function useCartStore() {
           payload.paymentMethod === "upi"
             ? "Pending UPI Payment"
             : "Pay at Cart (Cash / QR)",
+        kitchenStatus: "new",
         waitTimeMins: ownerOverrides.waitTimeMins,
         createdAt: new Date().toISOString(),
         delhiLandmark: cartConfig.delhiLandmark,
       };
 
       saveActiveOrder(order);
+      appendOrderToLog(order);
+      // Fire-and-forget push to Supabase so admin.html / /admin receives the order live across phones
+      void submitRemoteOrder(order);
       setActiveOrder(order);
       setCart([]);
       clearStoredCart();
@@ -227,11 +257,13 @@ export function useCartStore() {
   const markOrderUpiPaid = useCallback(() => {
     const prev = loadActiveOrder();
     if (!prev || prev.paymentMethod !== "upi") return;
+    const status = "UPI Payment Marked Paid (Verify at Cart)" as const;
     const updated: OrderRecord = {
       ...prev,
-      paymentStatus: "UPI Payment Marked Paid (Verify at Cart)",
+      paymentStatus: status,
     };
     saveActiveOrder(updated);
+    updateOrderInLog(prev.token, prev.createdAt, { paymentStatus: status });
     setActiveOrder(updated);
   }, []);
 
@@ -240,15 +272,46 @@ export function useCartStore() {
     clearActiveOrder();
   }, []);
 
-  // Owner controls
-  const setStoreOpen = useCallback((isOpen: boolean) => {
+  // Owner controls (updates local state immediately + persists securely to Supabase with PIN)
+  const setStoreOpen = useCallback((isOpen: boolean, reopenMessage?: string) => {
+    const current = loadOwnerOverrides();
+    const trimmedMsg =
+      reopenMessage !== undefined
+        ? reopenMessage.trim().slice(0, 120) || cartConfig.defaultReopenMessage
+        : current.reopenMessage;
     const next: OwnerOverrides = {
-      ...loadOwnerOverrides(),
+      ...current,
       isOpen,
+      reopenMessage: trimmedMsg,
       updatedAt: new Date().toISOString(),
     };
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
+
+    const pin = loadOwnerPinSession();
+    if (pin) {
+      void updateRemoteShopStatus(pin, {
+        isOpen,
+        reopenMessage: reopenMessage !== undefined ? trimmedMsg : undefined,
+      });
+    }
+  }, []);
+
+  const setReopenMessage = useCallback((reopenMessage: string) => {
+    const current = loadOwnerOverrides();
+    const trimmed = reopenMessage.trim().slice(0, 120);
+    const next: OwnerOverrides = {
+      ...current,
+      reopenMessage: trimmed,
+      updatedAt: new Date().toISOString(),
+    };
+    saveOwnerOverrides(next);
+    setOwnerOverrides(next);
+
+    const pin = loadOwnerPinSession();
+    if (pin && trimmed) {
+      void updateRemoteShopStatus(pin, { reopenMessage: trimmed });
+    }
   }, []);
 
   const setWaitTime = useCallback((mins: number) => {
@@ -260,6 +323,11 @@ export function useCartStore() {
     };
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
+
+    const pin = loadOwnerPinSession();
+    if (pin) {
+      void updateRemoteShopStatus(pin, { waitTimeMins: clamped });
+    }
   }, []);
 
   const toggleItemSoldOut = useCallback((itemId: string) => {
@@ -277,11 +345,26 @@ export function useCartStore() {
     };
     saveOwnerOverrides(next);
     setOwnerOverrides(next);
+
+    const pin = loadOwnerPinSession();
+    if (pin) {
+      void updateRemoteShopStatus(pin, { soldOutIds: nextSoldOut });
+    }
   }, []);
 
   const resetAllOwnerSettings = useCallback(() => {
     const defaults = resetOwnerOverrides();
     setOwnerOverrides(defaults);
+
+    const pin = loadOwnerPinSession();
+    if (pin) {
+      void updateRemoteShopStatus(pin, {
+        isOpen: defaults.isOpen,
+        waitTimeMins: defaults.waitTimeMins,
+        reopenMessage: defaults.reopenMessage,
+        soldOutIds: defaults.soldOutIds,
+      });
+    }
   }, []);
 
   const totals = useMemo(() => getCartTotals(cart), [cart]);
@@ -305,6 +388,7 @@ export function useCartStore() {
     markOrderUpiPaid,
     dismissActiveOrder,
     setStoreOpen,
+    setReopenMessage,
     setWaitTime,
     toggleItemSoldOut,
     resetAllOwnerSettings,

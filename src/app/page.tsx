@@ -73,6 +73,8 @@ function buildRestaurantJsonLd() {
 export default function HomePage() {
   const jsonLd = buildRestaurantJsonLd();
   const availableImages = getAvailableMenuImages();
+  const closedMemeRel = cartConfig.closedMemeImage.replace(/^\/+/, "");
+  const hasClosedMeme = fs.existsSync(path.join(process.cwd(), "public", closedMemeRel));
 
   return (
     <>
@@ -80,7 +82,10 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <MomoCartApp availableImages={availableImages} />
+      <MomoCartApp
+        availableImages={availableImages}
+        hasClosedMeme={hasClosedMeme}
+      />
     </>
   );
 }

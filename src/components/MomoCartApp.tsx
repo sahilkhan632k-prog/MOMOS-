@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { Flame, Lock, MapPin, Phone } from "lucide-react";
+import { Flame, MapPin, Phone } from "lucide-react";
 import { cartConfig } from "@/config/cartConfig";
 import { buildUpiDeepLink, buildWhatsAppOrderUrl } from "@/lib/order";
 import { cleanVoiceSearchQuery, parseVoiceOrder } from "@/lib/voiceOrder";
@@ -13,6 +12,7 @@ import { MenuItemCard } from "@/components/MenuItemCard";
 import { CartBar } from "@/components/CartBar";
 import { CartDrawer } from "@/components/CartDrawer";
 import { OrderTokenView } from "@/components/OrderTokenView";
+import { ClosedShopOverlay } from "@/components/ClosedShopOverlay";
 import type { CategoryId, MenuItem, PaymentMethod, SpiceLevel } from "@/types/momo";
 
 interface MenuSectionGroup {
@@ -47,9 +47,14 @@ function matchesSearch(
 interface MomoCartAppProps {
   /** Map of item.id -> true when the photo file exists in /public/menu/ */
   availableImages: Record<string, boolean>;
+  /** True when /public/closed-cat.jpg (or configured closedMemeImage) exists */
+  hasClosedMeme?: boolean;
 }
 
-export function MomoCartApp({ availableImages }: MomoCartAppProps) {
+export function MomoCartApp({
+  availableImages,
+  hasClosedMeme = false,
+}: MomoCartAppProps) {
   const {
     hydrated,
     cart,
@@ -74,6 +79,7 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showTokenView, setShowTokenView] = useState(false);
+  const [peekClosedMenu, setPeekClosedMenu] = useState(false);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -200,6 +206,9 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
   };
 
   const isDisplayingToken = Boolean(hydrated && activeOrder && showTokenView);
+  const isShowingShutdownScreen = Boolean(
+    hydrated && !ownerOverrides.isOpen && !isDisplayingToken && !peekClosedMenu
+  );
 
   return (
     <div className="min-h-dvh bg-[#FBF7F0] text-[#1C1917]">
@@ -213,7 +222,15 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
         }}
       />
 
-      {isDisplayingToken && activeOrder ? (
+      {isShowingShutdownScreen ? (
+        <main>
+          <ClosedShopOverlay
+            reopenMessage={ownerOverrides.reopenMessage}
+            memeExists={hasClosedMeme}
+            onPeekMenu={() => setPeekClosedMenu(true)}
+          />
+        </main>
+      ) : isDisplayingToken && activeOrder ? (
         <main>
           <OrderTokenView
             order={activeOrder}
@@ -392,14 +409,6 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
                     <span>{cartConfig.phoneDisplay}</span>
                   </a>
                 </div>
-
-                <Link
-                  href="/owner"
-                  className="mt-5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-medium text-[#8E8275] transition hover:bg-[#F2EBE0] hover:text-[#1C1917]"
-                >
-                  <Lock className="h-3 w-3" />
-                  <span>Owner Panel</span>
-                </Link>
               </div>
             </footer>
           </main>
@@ -407,7 +416,7 @@ export function MomoCartApp({ availableImages }: MomoCartAppProps) {
       )}
 
       {/* Floating Dark Pill Cart Bar */}
-      {!isDisplayingToken && hydrated && (
+      {!isDisplayingToken && !isShowingShutdownScreen && hydrated && (
         <CartBar
           totalItems={totals.totalItems}
           totalAmount={totals.totalAmount}

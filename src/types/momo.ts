@@ -16,6 +16,8 @@ export type PaymentStatus =
   | "UPI Payment Marked Paid (Verify at Cart)"
   | "Pay at Cart (Cash / QR)";
 
+export type OrderKitchenStatus = "new" | "preparing" | "ready" | "completed";
+
 export interface MenuVariant {
   /** Stable ID used inside the cart key (e.g., "half", "full", "veg", "chicken") */
   id: string;
@@ -93,6 +95,10 @@ export interface CartConfig {
     isOpen: boolean;
     waitTimeMins: number;
   };
+  /** Optional cat meme image path inside /public/ shown when business is shut down */
+  closedMemeImage: string;
+  /** Default message shown below the closed cat meme */
+  defaultReopenMessage: string;
   /** Spice options inside the Cart Drawer */
   spiceLevels: readonly SpiceLevel[];
   defaultSpiceLevel: SpiceLevel;
@@ -117,12 +123,16 @@ export interface CartLineItem {
 export interface OwnerOverrides {
   isOpen: boolean;
   waitTimeMins: number;
+  /** Optional custom reopen time/note shown on the shutdown cat-meme screen */
+  reopenMessage?: string;
   /** Map of itemId -> true when marked Sold Out */
   soldOutIds: Record<string, boolean>;
   updatedAt: string;
 }
 
 export interface OrderRecord {
+  /** Optional Supabase UUID row ID when synced to the cloud */
+  dbId?: string;
   /** 3-digit daily-style token (e.g., "T-104") */
   token: string;
   items: CartLineItem[];
@@ -133,6 +143,8 @@ export interface OrderRecord {
   customerPhone?: string;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
+  /** Optional kitchen workflow status managed inside the separate /admin portal */
+  kitchenStatus?: OrderKitchenStatus;
   waitTimeMins: number;
   createdAt: string;
   delhiLandmark: string;

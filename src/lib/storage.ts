@@ -5,9 +5,11 @@ import type { CartLineItem, OrderRecord, OwnerOverrides } from "@/types/momo";
 export const STORAGE_KEYS = {
   cart: "momocart_v1_cart",
   activeOrder: "momocart_v1_active_order",
+  orderLog: "momocart_v1_order_log",
   ownerOverrides: "momocart_v1_owner_overrides",
   tokenSeq: "momocart_v1_token_seq",
   ownerUnlocked: "momocart_v1_owner_unlocked",
+  ownerPinSession: "momocart_v1_owner_pin_session",
 } as const;
 
 export const STORE_SYNC_EVENT = "momocart-v1-sync";
@@ -57,6 +59,7 @@ export function getDefaultOwnerOverrides(): OwnerOverrides {
   return {
     isOpen: cartConfig.defaultStatus.isOpen,
     waitTimeMins: cartConfig.defaultStatus.waitTimeMins,
+    reopenMessage: cartConfig.defaultReopenMessage,
     soldOutIds,
     updatedAt: new Date().toISOString(),
   };
@@ -101,6 +104,53 @@ export function clearActiveOrder(): void {
   removeKey(STORAGE_KEYS.activeOrder);
 }
 
+/** Reads the local order history list shown inside the separate /admin portal */
+export function loadOrderLog(): OrderRecord[] {
+  const parsed = readJson<OrderRecord[]>(STORAGE_KEYS.orderLog);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (entry) => entry && typeof entry.token === "string" && Array.isArray(entry.items)
+  );
+}
+
+export function saveOrderLog(orders: OrderRecord[]): void {
+  writeJson(STORAGE_KEYS.orderLog, orders.slice(0, 100));
+}
+
+export function appendOrderToLog(order: OrderRecord): void {
+  const current = loadOrderLog();
+  const nextEntry: OrderRecord = {
+    ...order,
+    kitchenStatus: order.kitchenStatus ?? "new",
+  };
+  const deduped = current.filter(
+    (entry) => !(entry.token === order.token && entry.createdAt === order.createdAt)
+  );
+  saveOrderLog([nextEntry, ...deduped]);
+}
+
+export function updateOrderInLog(
+  token: string,
+  createdAt: string,
+  patch: Partial<OrderRecord>
+): OrderRecord[] {
+  const next = loadOrderLog().map((entry) =>
+    entry.token === token && entry.createdAt === createdAt
+      ? { ...entry, ...patch }
+      : entry
+  );
+  saveOrderLog(next);
+  return next;
+}
+
+export function removeOrderFromLog(token: string, createdAt: string): OrderRecord[] {
+  const next = loadOrderLog().filter(
+    (entry) => !(entry.token === token && entry.createdAt === createdAt)
+  );
+  saveOrderLog(next);
+  return next;
+}
+
 export function loadOwnerOverrides(): OwnerOverrides {
   const fallback = getDefaultOwnerOverrides();
   const parsed = readJson<Partial<OwnerOverrides>>(STORAGE_KEYS.ownerOverrides);
@@ -115,6 +165,10 @@ export function loadOwnerOverrides(): OwnerOverrides {
   return {
     isOpen: typeof parsed.isOpen === "boolean" ? parsed.isOpen : fallback.isOpen,
     waitTimeMins: waitTime,
+    reopenMessage:
+      typeof parsed.reopenMessage === "string" && parsed.reopenMessage.trim()
+        ? parsed.reopenMessage.trim().slice(0, 120)
+        : fallback.reopenMessage,
     soldOutIds:
       parsed.soldOutIds && typeof parsed.soldOutIds === "object"
         ? parsed.soldOutIds
@@ -181,8 +235,27 @@ export function saveOwnerUnlocked(unlocked: boolean): void {
       window.sessionStorage.setItem(STORAGE_KEYS.ownerUnlocked, "1");
     } else {
       window.sessionStorage.removeItem(STORAGE_KEYS.ownerUnlocked);
+      window.sessionStorage.removeItem(STORAGE_KEYS.ownerPinSession);
     }
   } catch {
     // Ignore sessionStorage errors
+  }
+}
+
+export function saveOwnerPinSession(pin: string): void {
+  if (!isBrowser()) return;
+  try {
+    window.sessionStorage.setItem(STORAGE_KEYS.ownerPinSession, pin);
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+export function loadOwnerPinSession(): string {
+  if (!isBrowser()) return "";
+  try {
+    return window.sessionStorage.getItem(STORAGE_KEYS.ownerPinSession) ?? "";
+  } catch {
+    return "";
   }
 }

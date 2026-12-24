@@ -60,6 +60,10 @@ export const cartConfig: CartConfig = {
     waitTimeMins: 6,
   },
 
+  // 👇 Drop your cat meme picture at public/closed-cat.jpg to show when shut down
+  closedMemeImage: "/closed-cat.jpg",
+  defaultReopenMessage: "We'll open back up at 4:00 PM today!",
+
   spiceLevels: ["Mild", "Medium (Delhi Style)", "Extra Spicy"] as const,
   defaultSpiceLevel: "Medium (Delhi Style)",
 

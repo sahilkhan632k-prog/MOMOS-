@@ -8,6 +8,7 @@ import {
   Delete,
   Lock,
   LogOut,
+  Power,
   RotateCcw,
   Store,
 } from "lucide-react";
@@ -15,15 +16,27 @@ import { cartConfig, formatINR } from "@/config/cartConfig";
 import { BrandMark } from "@/components/BrandMark";
 import { DietaryBadge } from "@/components/DietaryBadge";
 import { useCartStore } from "@/hooks/useCartStore";
-import { loadOwnerUnlocked, saveOwnerUnlocked } from "@/lib/storage";
+import {
+  loadOwnerPinSession,
+  loadOwnerUnlocked,
+  saveOwnerPinSession,
+  saveOwnerUnlocked,
+} from "@/lib/storage";
+import { verifyOwnerPinRemote } from "@/lib/supabaseRest";
 
 const WAIT_PRESETS = [5, 10, 15, 20] as const;
+const REOPEN_PRESETS = [
+  "We'll be back very soon!",
+  "Opening at 4:00 PM today!",
+  "Opening tomorrow at 4:00 PM!",
+] as const;
 
 export function OwnerPanelClient() {
   const {
     hydrated,
     ownerOverrides,
     setStoreOpen,
+    setReopenMessage,
     setWaitTime,
     toggleItemSoldOut,
     resetAllOwnerSettings,
@@ -35,7 +48,7 @@ export function OwnerPanelClient() {
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setUnlocked(loadOwnerUnlocked());
+    setUnlocked(loadOwnerUnlocked() && Boolean(loadOwnerPinSession()));
   }, []);
 
   const flashSaved = (message: string) => {
@@ -45,10 +58,12 @@ export function OwnerPanelClient() {
     }, 1800);
   };
 
-  const submitPin = (candidate: string) => {
-    if (candidate === cartConfig.ownerPin) {
-      setUnlocked(true);
+  const submitPin = async (candidate: string) => {
+    const ok = await verifyOwnerPinRemote(candidate);
+    if (ok) {
+      saveOwnerPinSession(candidate);
       saveOwnerUnlocked(true);
+      setUnlocked(true);
       setError("");
       setPin("");
     } else {
@@ -63,7 +78,9 @@ export function OwnerPanelClient() {
     setPin(next);
     setError("");
     if (next.length === 4) {
-      window.setTimeout(() => submitPin(next), 120);
+      window.setTimeout(() => {
+        void submitPin(next);
+      }, 100);
     }
   };
 
@@ -83,16 +100,19 @@ export function OwnerPanelClient() {
           setError("");
           if (next.length === 4) {
             window.setTimeout(() => {
-              if (next === cartConfig.ownerPin) {
-                setUnlocked(true);
-                saveOwnerUnlocked(true);
-                setError("");
-                setPin("");
-              } else {
-                setError("Incorrect PIN. Try again.");
-                setPin("");
-              }
-            }, 120);
+              void verifyOwnerPinRemote(next).then((ok) => {
+                if (ok) {
+                  saveOwnerPinSession(next);
+                  saveOwnerUnlocked(true);
+                  setUnlocked(true);
+                  setError("");
+                  setPin("");
+                } else {
+                  setError("Incorrect PIN. Try again.");
+                  setPin("");
+                }
+              });
+            }, 100);
           }
           return next;
         });
@@ -214,10 +234,7 @@ export function OwnerPanelClient() {
             </div>
 
             <p className="mt-5 text-center text-[11.5px] leading-relaxed text-[#6B6258]">
-              Stored in <code className="font-mono">localStorage</code> for V1
-              demo. Change <code className="font-mono">ownerPin</code> in{" "}
-              <code className="font-mono">src/config/cartConfig.ts</code>{" "}
-              before going live.
+              PIN is verified directly by Supabase — never exposed to customers.
             </p>
           </div>
         </div>
@@ -278,61 +295,92 @@ export function OwnerPanelClient() {
               {savedToast ?? ""}
             </div>
 
-            {/* Live Store Open / Closed Toggle */}
+            {/* Live Store Open / Shut Down Business Control */}
             <section className="rounded-2xl border border-[#E8DFD1] bg-white p-5">
               <div className="flex items-center gap-3">
                 <span
                   className={`flex h-10 w-10 items-center justify-center rounded-xl ${
                     ownerOverrides.isOpen
                       ? "bg-[#F0FDF4] text-[#15803D]"
-                      : "bg-[#F2EBE0] text-[#6B6258]"
+                      : "bg-[#FFF5F3] text-[#C83E2B]"
                   }`}
                 >
                   <Store className="h-5 w-5" />
                 </span>
                 <div>
                   <h2 className="font-display text-[18px] font-bold tracking-[-0.02em] text-[#1C1917]">
-                    Cart Status
+                    Shop Status
                   </h2>
-                  <p className="text-[12.5px] text-[#6B6258]">
+                  <p className="text-[13.5px] text-[#4F473F]">
                     {ownerOverrides.isOpen
-                      ? "Accepting orders right now."
-                      : "Ordering paused — displays Closed badge."}
+                      ? "Taking orders right now."
+                      : "Shut down — customers see the closed cat screen."}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F2EBE0] p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStoreOpen(true);
-                    flashSaved("Cart marked OPEN NOW");
-                  }}
-                  aria-pressed={ownerOverrides.isOpen}
-                  className={`min-h-[44px] rounded-lg text-[13.5px] font-bold transition-all active:scale-[0.98] ${
-                    ownerOverrides.isOpen
-                      ? "bg-[#15803D] text-white"
-                      : "text-[#6B6258] hover:text-[#1C1917]"
-                  }`}
+              {/* Big One-Tap Shut Down / Reopen Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  const nextOpen = !ownerOverrides.isOpen;
+                  setStoreOpen(nextOpen);
+                  flashSaved(
+                    nextOpen
+                      ? "Shop reopened — taking orders!"
+                      : "Business shut down — closed screen active"
+                  );
+                }}
+                className={`mt-4 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[16px] font-extrabold transition-all active:scale-[0.98] ${
+                  ownerOverrides.isOpen
+                    ? "bg-[#C83E2B] text-[#FBF7F0] hover:bg-[#A93121]"
+                    : "bg-[#15803D] text-white hover:bg-[#166534]"
+                }`}
+              >
+                <Power className="h-5 w-5 stroke-[2.5]" />
+                <span>
+                  {ownerOverrides.isOpen
+                    ? "Shut Down Business (Stop Orders)"
+                    : "Reopen Business (Start Taking Orders)"}
+                </span>
+              </button>
+
+              {/* Reopen Time / Message shown on the Cat Meme Screen */}
+              <div className="mt-4 border-t border-dashed border-[#E8DFD1] pt-4">
+                <label
+                  htmlFor="reopen-msg"
+                  className="mb-1.5 block text-[13.5px] font-bold text-[#1C1917]"
                 >
-                  OPEN NOW
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStoreOpen(false);
-                    flashSaved("Cart marked CLOSED");
-                  }}
-                  aria-pressed={!ownerOverrides.isOpen}
-                  className={`min-h-[44px] rounded-lg text-[13.5px] font-bold transition-all active:scale-[0.98] ${
-                    !ownerOverrides.isOpen
-                      ? "bg-[#1C1917] text-[#FBF7F0]"
-                      : "text-[#6B6258] hover:text-[#1C1917]"
-                  }`}
-                >
-                  CLOSED
-                </button>
+                  Closed Screen Message{" "}
+                  <span className="font-normal text-[#6B6258]">
+                    (shown with cat meme)
+                  </span>
+                </label>
+                <input
+                  id="reopen-msg"
+                  type="text"
+                  maxLength={120}
+                  value={ownerOverrides.reopenMessage ?? ""}
+                  onChange={(e) => setReopenMessage(e.target.value)}
+                  onBlur={() => flashSaved("Reopen message saved")}
+                  placeholder="e.g. Opening at 4:00 PM today!"
+                  className="min-h-[46px] w-full rounded-xl border border-[#DFD5C7] bg-[#FBF7F0] px-3.5 text-[14.5px] text-[#1C1917] placeholder:text-[#6B6258] focus:border-[#C83E2B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/15"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {REOPEN_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setReopenMessage(preset);
+                        flashSaved("Reopen message updated");
+                      }}
+                      className="min-h-[36px] rounded-full border border-[#E8DFD1] bg-[#FBF7F0] px-3 text-[12px] font-semibold text-[#4F473F] transition hover:border-[#C83E2B]/40 hover:text-[#1C1917]"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
             </section>
 
@@ -498,9 +546,9 @@ export function OwnerPanelClient() {
               </div>
             </section>
 
-            <p className="px-2 text-center text-[11.5px] leading-relaxed text-[#8E8275]">
-              V1 stores live toggles in this browser&apos;s{" "}
-              <code className="font-mono">localStorage</code>.
+            <p className="px-2 text-center text-[11.5px] leading-relaxed text-[#6B6258]">
+              Live changes sync across all customers&apos; phones via Supabase
+              (PIN verified on the server).
             </p>
           </>
         )}
