@@ -1,0 +1,510 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Clock,
+  Delete,
+  Lock,
+  LogOut,
+  RotateCcw,
+  Store,
+} from "lucide-react";
+import { cartConfig, formatINR } from "@/config/cartConfig";
+import { BrandMark } from "@/components/BrandMark";
+import { DietaryBadge } from "@/components/DietaryBadge";
+import { useCartStore } from "@/hooks/useCartStore";
+import { loadOwnerUnlocked, saveOwnerUnlocked } from "@/lib/storage";
+
+const WAIT_PRESETS = [5, 10, 15, 20] as const;
+
+export function OwnerPanelClient() {
+  const {
+    hydrated,
+    ownerOverrides,
+    setStoreOpen,
+    setWaitTime,
+    toggleItemSoldOut,
+    resetAllOwnerSettings,
+  } = useCartStore();
+
+  const [unlocked, setUnlocked] = useState(false);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [savedToast, setSavedToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUnlocked(loadOwnerUnlocked());
+  }, []);
+
+  const flashSaved = (message: string) => {
+    setSavedToast(message);
+    window.setTimeout(() => {
+      setSavedToast((curr) => (curr === message ? null : curr));
+    }, 1800);
+  };
+
+  const submitPin = (candidate: string) => {
+    if (candidate === cartConfig.ownerPin) {
+      setUnlocked(true);
+      saveOwnerUnlocked(true);
+      setError("");
+      setPin("");
+    } else {
+      setError("Incorrect PIN. Try again.");
+      setPin("");
+    }
+  };
+
+  const handleDigit = (digit: string) => {
+    if (pin.length >= 4) return;
+    const next = pin + digit;
+    setPin(next);
+    setError("");
+    if (next.length === 4) {
+      window.setTimeout(() => submitPin(next), 120);
+    }
+  };
+
+  const handleBackspace = () => {
+    setPin((prev) => prev.slice(0, -1));
+    setError("");
+  };
+
+  useEffect(() => {
+    if (unlocked) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        setPin((prev) => {
+          if (prev.length >= 4) return prev;
+          const next = prev + e.key;
+          setError("");
+          if (next.length === 4) {
+            window.setTimeout(() => {
+              if (next === cartConfig.ownerPin) {
+                setUnlocked(true);
+                saveOwnerUnlocked(true);
+                setError("");
+                setPin("");
+              } else {
+                setError("Incorrect PIN. Try again.");
+                setPin("");
+              }
+            }, 120);
+          }
+          return next;
+        });
+      } else if (e.key === "Backspace") {
+        setPin((prev) => prev.slice(0, -1));
+        setError("");
+      } else if (e.key === "Escape") {
+        setPin("");
+        setError("");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [unlocked]);
+
+  const handleLock = () => {
+    setUnlocked(false);
+    saveOwnerUnlocked(false);
+    setPin("");
+  };
+
+  const soldOutCount = Object.values(ownerOverrides.soldOutIds).filter(
+    Boolean
+  ).length;
+
+  // PIN Gate Screen
+  if (!unlocked) {
+    return (
+      <main className="flex min-h-dvh flex-col bg-[#FBF7F0] px-4 py-6">
+        <div className="mx-auto w-full max-w-sm">
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-[13.5px] font-semibold text-[#1C1917] transition hover:bg-[#F2EBE0] active:scale-[0.98]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Menu</span>
+          </Link>
+
+          <div className="mt-6 rounded-3xl border border-[#E8DFD1] bg-white p-6">
+            <div className="flex justify-center">
+              <div className="relative">
+                <BrandMark size="lg" />
+                <span className="absolute -bottom-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#1C1917] text-[#FBF7F0]">
+                  <Lock className="h-3 w-3" />
+                </span>
+              </div>
+            </div>
+
+            <h1 className="font-display mt-4 text-center text-[24px] font-extrabold tracking-[-0.02em] text-[#1C1917]">
+              Owner Panel
+            </h1>
+            <p className="mt-1 text-center text-[13px] text-[#6B6258]">
+              Enter your 4-digit PIN for {cartConfig.brandName}
+            </p>
+
+            {/* PIN Dots */}
+            <div
+              className="mt-6 flex items-center justify-center gap-3.5"
+              aria-label={`PIN entered: ${pin.length} of 4 digits`}
+            >
+              {[0, 1, 2, 3].map((idx) => (
+                <span
+                  key={idx}
+                  className={`h-3.5 w-3.5 rounded-full border-2 transition-all ${
+                    idx < pin.length
+                      ? "scale-110 border-[#C83E2B] bg-[#C83E2B]"
+                      : "border-[#D5C9B8] bg-[#FBF7F0]"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {error && (
+              <p
+                className="mt-3 text-center text-[13px] font-semibold text-[#C83E2B]"
+                role="alert"
+              >
+                {error}
+              </p>
+            )}
+
+            {/* Numeric Keypad */}
+            <div className="mt-6 grid grid-cols-3 gap-2.5">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+                <button
+                  key={digit}
+                  type="button"
+                  onClick={() => handleDigit(digit)}
+                  className="font-display flex min-h-[56px] items-center justify-center rounded-2xl border border-[#E8DFD1] bg-[#FBF7F0] text-[22px] font-bold text-[#1C1917] transition hover:border-[#C83E2B]/40 hover:bg-white active:scale-[0.96]"
+                >
+                  {digit}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setPin("");
+                  setError("");
+                }}
+                className="flex min-h-[56px] items-center justify-center rounded-2xl border border-[#E8DFD1] bg-white text-[13px] font-semibold text-[#6B6258] transition hover:text-[#1C1917] active:scale-[0.96]"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDigit("0")}
+                className="font-display flex min-h-[56px] items-center justify-center rounded-2xl border border-[#E8DFD1] bg-[#FBF7F0] text-[22px] font-bold text-[#1C1917] transition hover:border-[#C83E2B]/40 hover:bg-white active:scale-[0.96]"
+              >
+                0
+              </button>
+              <button
+                type="button"
+                onClick={handleBackspace}
+                aria-label="Delete last digit"
+                className="flex min-h-[56px] items-center justify-center rounded-2xl border border-[#E8DFD1] bg-white text-[#1C1917] transition hover:bg-[#C83E2B]/10 hover:text-[#C83E2B] active:scale-[0.96]"
+              >
+                <Delete className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mt-5 text-center text-[11.5px] leading-relaxed text-[#6B6258]">
+              Stored in <code className="font-mono">localStorage</code> for V1
+              demo. Change <code className="font-mono">ownerPin</code> in{" "}
+              <code className="font-mono">src/config/cartConfig.ts</code>{" "}
+              before going live.
+            </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-dvh bg-[#FBF7F0] pb-16">
+      {/* Sticky Frosted Header */}
+      <header className="sticky top-0 z-20 border-b border-[#E8DFD1] bg-[#FBF7F0]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex min-h-[42px] items-center gap-1 rounded-xl px-2 text-[13.5px] font-semibold text-[#1C1917] transition hover:bg-[#F2EBE0] active:scale-[0.98]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Menu</span>
+            </Link>
+            <div className="h-5 w-px bg-[#DFD5C7]" aria-hidden="true" />
+            <div className="flex items-center gap-2">
+              <BrandMark size="sm" />
+              <h1 className="font-display text-[17px] font-extrabold tracking-[-0.02em] text-[#1C1917]">
+                Owner Panel
+              </h1>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLock}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#E8DFD1] bg-white px-3 text-[12.5px] font-semibold text-[#6B6258] transition hover:text-[#1C1917] active:scale-[0.98]"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Lock</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-2xl space-y-4 px-4 pt-5">
+        {!hydrated ? (
+          <div className="rounded-2xl border border-[#E8DFD1] bg-white p-6 text-center text-[14px] font-medium text-[#6B6258]">
+            Loading cart controls…
+          </div>
+        ) : (
+          <>
+            {/* Toast */}
+            <div
+              className={`fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#1C1917] px-4 py-2 text-[12.5px] font-semibold text-[#FBF7F0] shadow-xl transition-all ${
+                savedToast
+                  ? "translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-4 opacity-0"
+              }`}
+              role="status"
+              aria-live="polite"
+            >
+              {savedToast ?? ""}
+            </div>
+
+            {/* Live Store Open / Closed Toggle */}
+            <section className="rounded-2xl border border-[#E8DFD1] bg-white p-5">
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                    ownerOverrides.isOpen
+                      ? "bg-[#F0FDF4] text-[#15803D]"
+                      : "bg-[#F2EBE0] text-[#6B6258]"
+                  }`}
+                >
+                  <Store className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="font-display text-[18px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                    Cart Status
+                  </h2>
+                  <p className="text-[12.5px] text-[#6B6258]">
+                    {ownerOverrides.isOpen
+                      ? "Accepting orders right now."
+                      : "Ordering paused — displays Closed badge."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F2EBE0] p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoreOpen(true);
+                    flashSaved("Cart marked OPEN NOW");
+                  }}
+                  aria-pressed={ownerOverrides.isOpen}
+                  className={`min-h-[44px] rounded-lg text-[13.5px] font-bold transition-all active:scale-[0.98] ${
+                    ownerOverrides.isOpen
+                      ? "bg-[#15803D] text-white"
+                      : "text-[#6B6258] hover:text-[#1C1917]"
+                  }`}
+                >
+                  OPEN NOW
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoreOpen(false);
+                    flashSaved("Cart marked CLOSED");
+                  }}
+                  aria-pressed={!ownerOverrides.isOpen}
+                  className={`min-h-[44px] rounded-lg text-[13.5px] font-bold transition-all active:scale-[0.98] ${
+                    !ownerOverrides.isOpen
+                      ? "bg-[#1C1917] text-[#FBF7F0]"
+                      : "text-[#6B6258] hover:text-[#1C1917]"
+                  }`}
+                >
+                  CLOSED
+                </button>
+              </div>
+            </section>
+
+            {/* Wait Time Controls */}
+            <section className="rounded-2xl border border-[#E8DFD1] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C83E2B]/10 text-[#C83E2B]">
+                    <Clock className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-[18px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                      Estimated Wait Time
+                    </h2>
+                    <p className="text-[12.5px] text-[#6B6258]">
+                      Range: 3–20 minutes
+                    </p>
+                  </div>
+                </div>
+                <span className="font-display rounded-xl bg-[#1C1917] px-3.5 py-2 text-[17px] font-extrabold text-[#FBF7F0] tabular-nums">
+                  ~{ownerOverrides.waitTimeMins}m
+                </span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                {WAIT_PRESETS.map((mins) => {
+                  const active = ownerOverrides.waitTimeMins === mins;
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => {
+                        setWaitTime(mins);
+                        flashSaved(`Wait time set to ~${mins} mins`);
+                      }}
+                      aria-pressed={active}
+                      className={`font-display min-h-[44px] rounded-xl border text-[13.5px] font-bold tabular-nums transition-all active:scale-[0.98] ${
+                        active
+                          ? "border-[#C83E2B] bg-[#C83E2B] text-[#FBF7F0]"
+                          : "border-[#E8DFD1] bg-[#FBF7F0] text-[#1C1917] hover:border-[#C83E2B]/40"
+                      }`}
+                    >
+                      {mins} min
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4">
+                <label
+                  htmlFor="wait-time-slider"
+                  className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-[#6B6258]"
+                >
+                  <span>Fine tune</span>
+                  <span className="font-mono tabular-nums">
+                    {ownerOverrides.waitTimeMins} mins
+                  </span>
+                </label>
+                <input
+                  id="wait-time-slider"
+                  type="range"
+                  min={3}
+                  max={20}
+                  step={1}
+                  value={ownerOverrides.waitTimeMins}
+                  onChange={(e) => setWaitTime(Number(e.target.value))}
+                  onMouseUp={() =>
+                    flashSaved(`Wait time set to ~${ownerOverrides.waitTimeMins} mins`)
+                  }
+                  onTouchEnd={() =>
+                    flashSaved(`Wait time set to ~${ownerOverrides.waitTimeMins} mins`)
+                  }
+                  className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-[#EFE7DB] accent-[#C83E2B]"
+                />
+                <div className="mt-1 flex justify-between font-mono text-[10.5px] font-medium text-[#8E8275] tabular-nums">
+                  <span>3m</span>
+                  <span>10m</span>
+                  <span>15m</span>
+                  <span>20m</span>
+                </div>
+              </div>
+            </section>
+
+            {/* Menu Item Stock Toggles */}
+            <section className="rounded-2xl border border-[#E8DFD1] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-[18px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                    Menu Availability
+                  </h2>
+                  <p className="text-[12.5px] text-[#6B6258] tabular-nums">
+                    {cartConfig.menuItems.length - soldOutCount} in stock ·{" "}
+                    {soldOutCount} sold out
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAllOwnerSettings();
+                    flashSaved("Reset to cartConfig defaults");
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#E8DFD1] bg-[#FBF7F0] px-3 text-[12.5px] font-semibold text-[#6B6258] transition hover:text-[#1C1917] active:scale-[0.98]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              <div className="mt-4 divide-y divide-dashed divide-[#E8DFD1]">
+                {cartConfig.menuItems.map((item) => {
+                  const soldOut = Boolean(ownerOverrides.soldOutIds[item.id]);
+                  const priceLabel = item.variants
+                    ? item.variants
+                        .map((v) => `${v.label} ${formatINR(v.price)}`)
+                        .join(" / ")
+                    : formatINR(item.basePrice ?? 0);
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <DietaryBadge isVeg={item.isVeg} />
+                          <p
+                            className={`font-display truncate text-[15px] font-bold ${
+                              soldOut
+                                ? "text-[#8E8275] line-through"
+                                : "text-[#1C1917]"
+                            }`}
+                          >
+                            {item.name}
+                          </p>
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-[11px] font-medium text-[#6B6258] tabular-nums">
+                          {priceLabel}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleItemSoldOut(item.id);
+                          flashSaved(
+                            soldOut
+                              ? `${item.name} back In Stock`
+                              : `${item.name} marked Sold Out`
+                          );
+                        }}
+                        aria-pressed={soldOut}
+                        className={`min-h-[42px] min-w-[96px] shrink-0 rounded-xl px-3 text-[12px] font-bold transition-all active:scale-[0.98] ${
+                          soldOut
+                            ? "border border-[#D5C9B8] bg-[#EDE5D8] text-[#6B6258]"
+                            : "border border-[#15803D]/25 bg-[#F0FDF4] text-[#15803D]"
+                        }`}
+                      >
+                        {soldOut ? "Sold Out" : "In Stock"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <p className="px-2 text-center text-[11.5px] leading-relaxed text-[#8E8275]">
+              V1 stores live toggles in this browser&apos;s{" "}
+              <code className="font-mono">localStorage</code>.
+            </p>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-rice: #fbf7f0;
+  --color-tray: #f2ebe0;
+  --color-hairline: #e8dfd1;
+  --color-ink: #1c1917;
+  --color-stone-warm: #6b6258;
+  --color-chili: #c83e2b;
+  --color-chili-dark: #a93121;
+  --color-turmeric: #d97706;
+  --color-coriander: #15803d;
+}
+
+@layer base {
+  html {
+    background-color: #fbf7f0;
+    color: #1c1917;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #fbf7f0;
+    color: #1c1917;
+    overflow-x: hidden;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Warm subtle dot-grain backdrop for dish photo placeholders */
+.dish-placeholder-bg {
+  background-color: #f2ebe0;
+  background-image: radial-gradient(rgba(107, 98, 88, 0.12) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+/* Subtle serrated edges for the printed thermal kitchen ticket */
+.receipt-edge-top {
+  background:
+    linear-gradient(135deg, #fbf7f0 50%, transparent 50%) 0 0 / 14px 14px repeat-x,
+    linear-gradient(225deg, #fbf7f0 50%, transparent 50%) 0 0 / 14px 14px repeat-x;
+  height: 7px;
+}
+
+.receipt-edge-bottom {
+  background:
+    linear-gradient(315deg, #fbf7f0 50%, transparent 50%) 0 0 / 14px 14px repeat-x,
+    linear-gradient(45deg, #fbf7f0 50%, transparent 50%) 0 0 / 14px 14px repeat-x;
+  height: 7px;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out forwards;
+}
